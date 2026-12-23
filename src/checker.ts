@@ -46,6 +46,9 @@ export async function runChecks(deps: Deps, mode: Mode = 'due'): Promise<void> {
   const state: State = {};
   for (const { id } of settings.watches) if (saved[id]) state[id] = saved[id];
 
+  // Also forget the prices of trips that were removed or have departed.
+  if (Object.keys(saved).length > Object.keys(state).length) await deps.writeState(state);
+
   const manual = mode === 'all' || typeof mode === 'object';
   const started = deps.now();
   for (const watch of settings.watches) {

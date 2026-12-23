@@ -34,29 +34,23 @@ export interface WatchInput {
   favourite?: boolean;
 }
 
-/**
- * Checks one trip from the form. Error messages are shown to the user.
- * `savedId` is the trip the row was loaded from: if it is unchanged it may have
- * departed since, and is then kept as a favourite because it needs no checks.
- */
-export function parseWatch(input: WatchInput, today: string, savedId?: string): { watch: Watch } | { error: string } {
+/** Checks one trip from the form. Error messages are shown to the user. */
+export function parseWatch(input: WatchInput, today: string): { watch: Watch } | { error: string } {
   const from = normalizeAirports(input.from);
   const to = normalizeAirports(input.to);
   if (!AIRPORTS.test(from)) return { error: '出發地請填 3 個英文字母的機場代碼，例如 TPE' };
   if (!AIRPORTS.test(to)) return { error: '目的地請填 3 個英文字母的機場代碼，例如 KIX 或 NRT,HND' };
   if (from.split(',').some((code) => to.split(',').includes(code))) return { error: '出發地和目的地不能相同' };
   if (!isDate(input.outbound)) return { error: '請選擇去程日期' };
+  if (input.outbound <= today) return { error: '去程日期要在今天之後' };
   if (input.return && !isDate(input.return)) return { error: '回程日期不正確' };
   if (input.return && input.return < input.outbound) return { error: '回程日期不能早於去程' };
   const back = input.return || undefined;
-  // Without `favourite`: moving a trip to the favourites keeps its history.
-  const id = [from, to, input.outbound, back ?? 'oneway'].join('_');
-  const departed = input.outbound <= today;
-  if (departed && id !== savedId) return { error: '去程日期要在今天之後' };
   return {
     watch: {
-      ...(input.favourite || departed ? { favourite: true as const } : {}),
-      id,
+      // Not part of the id: moving a trip to the favourites keeps its history.
+      ...(input.favourite ? { favourite: true as const } : {}),
+      id: [from, to, input.outbound, back ?? 'oneway'].join('_'),
       from,
       to,
       outbound: input.outbound,
@@ -83,8 +77,11 @@ function limitDaily(watches: Watch[]): Watch[] {
   return watches.map((w) => (w.favourite || ++daily <= MAX_DAILY ? w : { ...w, favourite: true }));
 }
 
-/** Reads saved settings; anything missing or damaged falls back to a default. */
-export function readSettings(raw: unknown): Settings {
+/**
+ * Reads saved settings; anything missing or damaged falls back to a default.
+ * Trips disappear on their departure date, when there is nothing left to watch.
+ */
+export function readSettings(raw: unknown, today = localDay(Date.now())): Settings {
   const s = (raw && typeof raw === 'object' ? raw : {}) as Partial<Settings>;
   const hour = s.checkHour;
   return {
@@ -92,6 +89,6 @@ export function readSettings(raw: unknown): Settings {
     consent: s.consent === true,
     checkHour: Number.isInteger(hour) && hour! >= 0 && hour! <= 23 ? hour! : DEFAULTS.checkHour,
     notify: s.notify === 'every' ? 'every' : 'deals',
-    watches: Array.isArray(s.watches) ? limitDaily(s.watches.filter(isWatch).slice(0, MAX_WATCHES)) : [],
+    watches: Array.isArray(s.watches) ? limitDaily(s.watches.filter(isWatch).filter((w) => w.outbound > today).slice(0, MAX_WATCHES)) : [],
   };
 }

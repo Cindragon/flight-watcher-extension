@@ -58,12 +58,10 @@ function checkOne(watch: Watch, checking: boolean): HTMLElement {
 }
 
 function card(watch: Watch, state: WatchState | undefined, checking: boolean): HTMLElement {
-  const departed = watch.outbound <= localDay(Date.now());
   const latest = state?.latest;
   const lowest = state?.points.length ? Math.min(...state.points.map((p) => p.price)) : undefined;
   let status = '還沒查過價格';
-  if (departed) status = '出發日已到，不再查價';
-  else if (state?.error) status = `上次查價失敗：${state.error}`;
+  if (state?.error) status = `上次查價失敗：${state.error}`;
   else if (state?.noFlights) status = '上次沒有查到航班';
   // Favourites do not collect a price a day, so "collecting" would mislead.
   else if (latest) status = watch.favourite && !latest.deal && state.points.length <= MIN_SAMPLES ? '上次查到的價格' : latest.reason;
@@ -71,7 +69,7 @@ function card(watch: Watch, state: WatchState | undefined, checking: boolean): H
 
   return el(
     'article',
-    { className: `trip${latest?.deal && !departed ? ' deal' : ''}` },
+    { className: `trip${latest?.deal ? ' deal' : ''}` },
     el('div', { className: 'where' }, el('h2', { textContent: route(watch) }), el('p', { className: 'muted', textContent: dates(watch) })),
     el(
       'div',
@@ -79,7 +77,7 @@ function card(watch: Watch, state: WatchState | undefined, checking: boolean): H
       el('p', { className: 'price', textContent: latest ? money(latest.price) : '—' }),
       lowest === undefined ? null : el('p', { className: 'muted', textContent: `近期最低 ${money(lowest)}` }),
     ),
-    el('p', { className: state?.error && !departed ? 'status error' : 'status', textContent: status }),
+    el('p', { className: state?.error ? 'status error' : 'status', textContent: status }),
     el(
       'p',
       { className: 'meta muted' },
@@ -87,7 +85,7 @@ function card(watch: Watch, state: WatchState | undefined, checking: boolean): H
     ),
     history(watch, state?.points ?? []),
     el('a', { href: googleFlightsUrl(watch), target: '_blank', rel: 'noopener noreferrer', textContent: '在 Google Flights 查看' }),
-    watch.favourite && !departed ? checkOne(watch, checking) : null,
+    watch.favourite ? checkOne(watch, checking) : null,
   );
 }
 

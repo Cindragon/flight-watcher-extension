@@ -40,7 +40,7 @@ describe('readSettings', () => {
 
   it('drops damaged trips and keeps midnight as a valid hour', () => {
     const good = { id: 'a', from: 'TPE', to: 'KIX', outbound: '2027-03-19' };
-    const s = readSettings({ serpApiKey: 'k', consent: true, checkHour: 0, notify: 'every', watches: [null, good, { ...good, to: 'x' }] });
+    const s = readSettings({ serpApiKey: 'k', consent: true, checkHour: 0, notify: 'every', watches: [null, good, { ...good, to: 'x' }] }, '2026-12-23');
     expect(s).toEqual({ serpApiKey: 'k', consent: true, checkHour: 0, notify: 'every', watches: [good] });
   });
 });
@@ -52,24 +52,17 @@ it('keeps the same id for a favourite, so its history stays', () => {
   expect(daily.watch).not.toHaveProperty('favourite');
 });
 
-it('keeps a saved trip that has departed, as a favourite', () => {
-  const id = 'TPE_NRT,HND_2027-03-19_2027-03-24';
-  for (const today of ['2027-03-19', '2027-06-01']) {
-    expect(parseWatch(input, today, id)).toMatchObject({ watch: { id, favourite: true } });
-  }
-  expect(parseWatch(input, '2027-03-18', id)).not.toHaveProperty('watch.favourite');
-});
-
-it('still refuses a past date on a new or changed trip', () => {
-  const id = 'TPE_NRT,HND_2027-03-19_2027-03-24';
-  expect(parseWatch(input, '2027-06-01')).toEqual({ error: expect.stringMatching(/今天之後/) });
-  expect(parseWatch({ ...input, outbound: '2027-03-20' }, '2027-06-01', id)).toEqual({ error: expect.stringMatching(/今天之後/) });
-  expect(parseWatch({ ...input, to: 'KIX' }, '2027-06-01', id)).toEqual({ error: expect.stringMatching(/今天之後/) });
+it('removes trips on their departure date, before counting the daily ones', () => {
+  const trip = (id: string, outbound: string) => ({ id, from: 'TPE', to: 'KIX', outbound });
+  const raw = { watches: [...['a', 'b', 'c', 'd', 'e'].map((id) => trip(id, '2027-03-19')), trip('later', '2027-03-20')] };
+  expect(readSettings(raw, '2027-03-18').watches).toHaveLength(6);
+  expect(readSettings(raw, '2027-03-19').watches).toEqual([trip('later', '2027-03-20')]);
+  expect(readSettings(raw, '2027-03-20').watches).toEqual([]);
 });
 
 it('turns trips over the daily limit into favourites', () => {
   const trips = Array.from({ length: 30 }, (_, i) => ({ id: `t${i}`, from: 'TPE', to: 'KIX', outbound: '2027-03-19', ...(i === 0 ? { favourite: true } : {}) }));
-  const { watches } = readSettings({ watches: trips });
+  const { watches } = readSettings({ watches: trips }, '2026-12-23');
   expect(watches).toHaveLength(20);
   expect(watches.filter((w) => !w.favourite).map((w) => w.id)).toEqual(['t1', 't2', 't3', 't4', 't5']);
   expect(MAX_DAILY).toBe(5);
