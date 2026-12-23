@@ -25,7 +25,7 @@
 
 ## 保存與刪除
 
-資料會留在你的電腦上，直到你在設定頁修改，或移除擴充套件。**移除擴充套件會刪除它儲存的所有資料。** 想停止傳送資料，移除航線或移除擴充套件即可。要讓 key 失效，請到 SerpApi 的帳號頁面更換。
+資料會留在你的電腦上，直到你在設定頁修改，或移除擴充套件；航線到了出發日，會連同價格紀錄自動移除。**移除擴充套件會刪除它儲存的所有資料。** 想停止傳送資料，移除航線或移除擴充套件即可。要讓 key 失效，請到 SerpApi 的帳號頁面更換。
 
 加密可以避免資料以明文存在硬碟上，但能使用你這個 Chrome 的人仍然可能看到，所以請不要在共用電腦上使用。
 
@@ -57,7 +57,7 @@ This Chrome extension (機票好價通知, "flight deal alerts") has a single pu
 - Opening a trip in Google Flights sends its route and dates to Google as part of the link.
 - The developer runs no server and receives none of your data.
 - The extension does not read the pages you visit or your browsing history. It has no ads, analytics or tracking. Data is never sold, used for anything but fare lookups, or used to determine creditworthiness or for lending.
-- Data stays on your computer until you change it or remove the extension. Removing the extension deletes everything it saved. To revoke a key, replace it in your SerpApi account.
+- Data stays on your computer until you change it or remove the extension; a trip and its price history are removed on its departure date. Removing the extension deletes everything it saved. To revoke a key, replace it in your SerpApi account.
 - Encryption keeps the data from being readable on disk, but anyone who can use your Chrome profile may still see it.
 
 The use of information by this extension adheres to the [Chrome Web Store User Data Policy](https://developer.chrome.com/docs/webstore/program-policies/policies), including the Limited Use requirements.

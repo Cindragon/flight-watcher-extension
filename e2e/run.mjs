@@ -201,6 +201,24 @@ try {
   assert.deepEqual(searches.slice(5), ['FUK', 'FUK']);
   step('the alarm runs a check, and the worker survives a 27s answer after a retry');
 
+  // A trip that departed yesterday, next to a favourite still to come (so saving starts no search).
+  await sw.evaluate(async ([out, past, key]) => {
+    const watches = [{ id: `TPE_KIX_${past}_oneway`, from: 'TPE', to: 'KIX', outbound: past }, { id: 'slow', from: 'TPE', to: 'FUK', outbound: out, favourite: true }];
+    await chrome.storage.local.set({ settings: { serpApiKey: key, consent: true, checkHour: 8, notify: 'deals', watches } });
+  }, [day(80), day(-1), KEY]);
+  const later = await context.newPage();
+  watchErrors(later);
+  await later.goto(`${base}/options.html`);
+  await later.getByLabel('去程').first().waitFor();
+  assert.equal(await later.locator('fieldset').count(), 1);
+  assert.equal(await later.getByLabel('目的地').inputValue(), 'FUK');
+  await later.getByRole('button', { name: '儲存設定' }).click();
+  await later.getByText('已儲存').waitFor();
+  await popup.getByText('TPE → FUK').waitFor();
+  assert.equal(await popup.locator('.trip').count(), 1);
+  assert.equal(searches.length, 7);
+  step('a departed trip is gone, and does not block saving');
+
   assert.deepEqual(problems, []);
   console.log('All good.');
 } finally {

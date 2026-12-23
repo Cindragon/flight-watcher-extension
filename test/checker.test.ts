@@ -175,3 +175,11 @@ it('keeps the history of a trip that becomes a favourite', async () => {
   expect(state.osa!.points).toHaveLength(1);
   expect(state.tyo!.points).toHaveLength(1);
 });
+
+it('forgets removed trips even when nothing is due', async () => {
+  settings.watches = [];
+  state = { gone: { points: [{ day: '2027-01-09', price: 1 }] } };
+  await runChecks(deps);
+  expect(state).toEqual({});
+  expect(deps.search).not.toHaveBeenCalled();
+});

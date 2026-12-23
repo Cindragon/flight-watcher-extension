@@ -77,8 +77,11 @@ function limitDaily(watches: Watch[]): Watch[] {
   return watches.map((w) => (w.favourite || ++daily <= MAX_DAILY ? w : { ...w, favourite: true }));
 }
 
-/** Reads saved settings; anything missing or damaged falls back to a default. */
-export function readSettings(raw: unknown): Settings {
+/**
+ * Reads saved settings; anything missing or damaged falls back to a default.
+ * Trips disappear on their departure date, when there is nothing left to watch.
+ */
+export function readSettings(raw: unknown, today = localDay(Date.now())): Settings {
   const s = (raw && typeof raw === 'object' ? raw : {}) as Partial<Settings>;
   const hour = s.checkHour;
   return {
@@ -86,6 +89,6 @@ export function readSettings(raw: unknown): Settings {
     consent: s.consent === true,
     checkHour: Number.isInteger(hour) && hour! >= 0 && hour! <= 23 ? hour! : DEFAULTS.checkHour,
     notify: s.notify === 'every' ? 'every' : 'deals',
-    watches: Array.isArray(s.watches) ? limitDaily(s.watches.filter(isWatch).slice(0, MAX_WATCHES)) : [],
+    watches: Array.isArray(s.watches) ? limitDaily(s.watches.filter(isWatch).filter((w) => w.outbound > today).slice(0, MAX_WATCHES)) : [],
   };
 }
