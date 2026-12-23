@@ -201,6 +201,29 @@ try {
   assert.deepEqual(searches.slice(5), ['FUK', 'FUK']);
   step('the alarm runs a check, and the worker survives a 27s answer after a retry');
 
+  // A daily trip that departed yesterday, next to one still to come.
+  await sw.evaluate(async ([out, past, key]) => {
+    const watches = [{ id: `TPE_KIX_${past}_oneway`, from: 'TPE', to: 'KIX', outbound: past }, { id: 'slow', from: 'TPE', to: 'FUK', outbound: out }];
+    await chrome.storage.local.set({ settings: { serpApiKey: key, consent: true, checkHour: 8, notify: 'deals', watches } });
+  }, [day(80), day(-1), KEY]);
+  const later = await context.newPage();
+  watchErrors(later);
+  await later.goto(`${base}/options.html`);
+  const old = later.locator('fieldset').first();
+  await old.getByText('出發日已到').waitFor();
+  assert.equal(await old.getByLabel('每天自動查價').isDisabled(), true);
+  await later.locator('fieldset').nth(1).getByLabel('每天自動查價').uncheck(); // so that saving starts no search
+  await later.getByRole('button', { name: '儲存設定' }).click();
+  await later.getByText('已儲存').waitFor();
+  await later.setViewportSize({ width: 900, height: 1000 });
+  await old.screenshot({ path: `${shots}/options-departed.png` });
+  await popup.locator('#favourites').getByText('出發日已到').waitFor();
+  await old.getByLabel('去程').fill(day(-2));
+  await later.getByRole('button', { name: '儲存設定' }).click();
+  await old.getByText('去程日期要在今天之後').waitFor();
+  assert.equal(searches.length, 7);
+  step('settings can be saved with a trip that has departed');
+
   assert.deepEqual(problems, []);
   console.log('All good.');
 } finally {

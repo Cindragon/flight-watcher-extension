@@ -22,6 +22,8 @@ const addButton = byId<HTMLButtonElement>('add');
 interface Row {
   root: HTMLElement;
   daily: HTMLInputElement;
+  /** The id this row is saved under, if it is. */
+  savedId?: string;
   error: HTMLElement;
   read(): WatchInput;
 }
@@ -57,7 +59,20 @@ function addRow(watch?: Watch): Row {
     type: 'checkbox',
     checked: watch ? !watch.favourite : current.filter((row) => row.daily.checked).length < MAX_DAILY,
   });
-  daily.addEventListener('change', refresh);
+  // The user's own choice, kept while a past date switches the box off.
+  let wantsDaily = daily.checked;
+  daily.addEventListener('change', () => {
+    wantsDaily = daily.checked;
+    refresh();
+  });
+  const departed = el('p', { className: 'muted', textContent: '出發日已到，不再查價。價格紀錄會保留，不需要時可以移除。' });
+  const updateDate = () => {
+    back.min = outbound.value || min;
+    const past = outbound.value !== '' && outbound.value < min;
+    daily.disabled = past;
+    daily.checked = wantsDaily && !past;
+    departed.hidden = !past || !row.savedId;
+  };
   const remove = el('button', { type: 'button', className: 'plain', textContent: '移除' });
   const error = el('p', { className: 'note error' });
   error.setAttribute('role', 'alert');
@@ -68,16 +83,22 @@ function addRow(watch?: Watch): Row {
     el('legend'),
     el('div', { className: 'grid' }, label('出發地', from), label('目的地', to), label('去程', outbound), label('回程（單程免填）', back)),
     el('label', { className: 'check daily' }, daily, '每天自動查價（取消勾選就只放在最愛）'),
+    departed,
     error,
     remove,
   );
   const row: Row = {
     root,
     daily,
+    savedId: watch?.id,
     error,
     read: () => ({ from: from.value, to: to.value, outbound: outbound.value, return: back.value, favourite: !daily.checked }),
   };
-  outbound.addEventListener('change', () => (back.min = outbound.value || min));
+  outbound.addEventListener('change', () => {
+    updateDate();
+    refresh();
+  });
+  updateDate();
   remove.addEventListener('click', () => {
     current = current.filter((r) => r !== row);
     root.remove();
@@ -100,7 +121,7 @@ function readForm(): Settings | null {
   const watches: Watch[] = [];
   let valid = true;
   for (const row of current) {
-    const result = parseWatch(row.read(), localDay(Date.now()));
+    const result = parseWatch(row.read(), localDay(Date.now()), row.savedId);
     let problem = 'error' in result ? result.error : '';
     if ('watch' in result) {
       if (watches.some((w) => w.id === result.watch.id)) problem = '這條航線重複了';
@@ -135,6 +156,7 @@ form.addEventListener('submit', async (event) => {
     console.error(err);
     return say(note, '儲存失敗，請再試一次', 'error');
   }
+  current.forEach((row, i) => (row.savedId = settings.watches[i]?.id)); // same order: every row was valid
   const saved = settings.watches.some((w) => !w.favourite)
     ? '已儲存。新的航線正在查第一次價格，點工具列的圖示可以看結果。'
     : settings.watches.length

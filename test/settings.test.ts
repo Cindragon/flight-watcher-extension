@@ -52,6 +52,21 @@ it('keeps the same id for a favourite, so its history stays', () => {
   expect(daily.watch).not.toHaveProperty('favourite');
 });
 
+it('keeps a saved trip that has departed, as a favourite', () => {
+  const id = 'TPE_NRT,HND_2027-03-19_2027-03-24';
+  for (const today of ['2027-03-19', '2027-06-01']) {
+    expect(parseWatch(input, today, id)).toMatchObject({ watch: { id, favourite: true } });
+  }
+  expect(parseWatch(input, '2027-03-18', id)).not.toHaveProperty('watch.favourite');
+});
+
+it('still refuses a past date on a new or changed trip', () => {
+  const id = 'TPE_NRT,HND_2027-03-19_2027-03-24';
+  expect(parseWatch(input, '2027-06-01')).toEqual({ error: expect.stringMatching(/今天之後/) });
+  expect(parseWatch({ ...input, outbound: '2027-03-20' }, '2027-06-01', id)).toEqual({ error: expect.stringMatching(/今天之後/) });
+  expect(parseWatch({ ...input, to: 'KIX' }, '2027-06-01', id)).toEqual({ error: expect.stringMatching(/今天之後/) });
+});
+
 it('turns trips over the daily limit into favourites', () => {
   const trips = Array.from({ length: 30 }, (_, i) => ({ id: `t${i}`, from: 'TPE', to: 'KIX', outbound: '2027-03-19', ...(i === 0 ? { favourite: true } : {}) }));
   const { watches } = readSettings({ watches: trips });
