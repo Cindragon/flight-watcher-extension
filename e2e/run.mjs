@@ -1,5 +1,5 @@
 // Loads the built extension in Chromium and uses it like a person would,
-// against a fake SearchApi on localhost. Run with: npm run test:e2e
+// against a fake SerpApi on localhost. Run with: npm run test:e2e
 import assert from 'node:assert/strict';
 import { mkdir, mkdtemp, rm } from 'node:fs/promises';
 import http from 'node:http';
@@ -15,11 +15,11 @@ const server = http.createServer((req, res) => {
   const url = new URL(req.url, 'http://localhost');
   const send = (status, body, delay = 0) =>
     setTimeout(() => res.writeHead(status, { 'Content-Type': 'application/json' }).end(JSON.stringify(body)), delay);
-  if (req.headers.authorization !== `Bearer ${KEY}`) return send(401, { error: 'Invalid API key.' });
-  if (url.pathname.endsWith('/me')) return send(200, { account: { remaining_searches: 87 } });
+  if (url.searchParams.get('api_key') !== KEY) return send(401, { error: 'Invalid API key.' });
+  if (url.pathname === '/account.json') return send(200, { total_searches_left: 87 });
   const to = url.searchParams.get('arrival_id');
   searches.push(to);
-  if (failOnce.delete(to)) return send(400, { error: `Google Flights doesn't recognize \`${to}\` in arrival_id.` });
+  if (failOnce.delete(to)) return send(503, { error: "We couldn't get valid results for this search. Please try again later." });
   const fares = {
     KIX: { price: 7333, airline: '<img src=x onerror=alert(1)>', level: 'low' },
     'NRT,HND': { price: 8236, airline: 'EVA Air', level: 'typical' },

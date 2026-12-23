@@ -13,7 +13,8 @@ export interface Watch {
 }
 
 export interface Settings {
-  apiKey: string;
+  /** Named after the service, so a key saved for another one is never sent to it. */
+  serpApiKey: string;
   /** Local hour (0-23) from which the daily check may run. */
   checkHour: number;
   /** "deals": only unusually cheap fares. "every": every daily result. */

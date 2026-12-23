@@ -1,6 +1,6 @@
 import { expect, it, vi } from 'vitest';
 import { withRetry } from '../src/retry';
-import { checkKey, googleFlightsUrl, parseFlights, searchFlights } from '../src/searchapi';
+import { checkKey, googleFlightsUrl, parseFlights, searchFlights } from '../src/serpapi';
 
 const watch = { id: 'w', from: 'TPE', to: 'NRT,HND', outbound: '2027-03-19', return: '2027-03-24' };
 const good = { best_flights: [{ price: 100 }] };
@@ -37,21 +37,39 @@ it('ignores an unknown price level', () => {
   expect(parseFlights({ ...good, price_insights: { price_level: 'odd' } })?.priceLevel).toBeUndefined();
 });
 
-it('sends the key in a header only', async () => {
+it('asks for the trip as saved', async () => {
   const f = scripted([200, good]);
   await search(f);
   const [url, init] = f.mock.calls[0]!;
-  expect(url).toMatch(/^https:\/\/api\.test\/search\?/);
-  expect(url).not.toContain('secret');
+  expect(url).toMatch(/^https:\/\/api\.test\/search\.json\?/);
   expect(Object.fromEntries(new URL(url).searchParams)).toMatchObject({
-    departure_id: 'TPE', arrival_id: 'NRT,HND', flight_type: 'round_trip', return_date: '2027-03-24', currency: 'TWD',
+    engine: 'google_flights', departure_id: 'TPE', arrival_id: 'NRT,HND', type: '1', return_date: '2027-03-24', currency: 'TWD', api_key: 'secret',
   });
-  expect(init?.headers).toEqual({ Authorization: 'Bearer secret' });
-  expect(init?.signal).toBeInstanceOf(AbortSignal);
+  expect(init).toMatchObject({ credentials: 'omit', referrerPolicy: 'no-referrer', signal: expect.any(AbortSignal) });
+  await searchFlights({ ...watch, return: undefined } as never, 'secret', asFetch(f));
+  const oneWay = new URL(f.mock.calls[1]![0]).searchParams;
+  expect(oneWay.get('type')).toBe('2');
+  expect(oneWay.has('return_date')).toBe(false);
 });
 
 it.each<[string, Step]>([
-  ['a false "unknown airport" error', [400, { error: "Google Flights doesn't recognize `TPE` in departure_id." }]],
+  ['a network error', new TypeError('failed: https://api.test/search.json?api_key=secret')],
+  ['a server error', [500, 'oops']],
+  ['a bad key', [401, { error: 'Invalid API key.' }]],
+])('never shows the key after %s', async (_name, failure) => {
+  const err = await search(scripted(failure)).catch((e: unknown) => e);
+  expect(err).toBeInstanceOf(Error);
+  expect(String(err) + (err as Error).stack + String((err as Error).cause)).not.toContain('secret');
+});
+
+it('treats "no results" as no flights', async () => {
+  const f = scripted([200, { error: "Google Flights hasn't returned any results for this query." }]);
+  expect(await search(f)).toBeNull();
+  expect(f).toHaveBeenCalledTimes(1);
+});
+
+it.each<[string, Step]>([
+  ['a search SerpApi could not finish', [200, { error: "We couldn't get valid results for this search. Please try again later." }]],
   ['a server error', [502, 'bad gateway']],
   ['a dropped connection', new TypeError('Failed to fetch')],
   ['a timeout', new DOMException('late', 'TimeoutError')],
@@ -82,11 +100,12 @@ it.each<[number, unknown, RegExp]>([
 });
 
 it('checks a key and reports what is left', async () => {
-  const f = scripted([200, { account: { remaining_searches: 0 } }]);
+  const f = scripted([200, { total_searches_left: 0, plan_searches_left: 5 }]);
   expect(await checkKey('secret', asFetch(f))).toEqual({ remaining: 0 });
-  expect(f.mock.calls[0]![0]).toBe('https://api.test/me');
-  expect(await checkKey('secret', asFetch(scripted([200, { account: {} }])))).toEqual({ remaining: undefined });
-  await expect(checkKey('secret', asFetch(scripted([200, {}])))).rejects.toThrow('帳戶資料');
+  expect(f.mock.calls[0]![0]).toBe('https://api.test/account.json?api_key=secret');
+  expect(await checkKey('secret', asFetch(scripted([200, { plan_searches_left: 5 }])))).toEqual({ remaining: 5 });
+  expect(await checkKey('secret', asFetch(scripted([200, {}])))).toEqual({ remaining: undefined });
+  await expect(checkKey('secret', asFetch(scripted([401, { error: 'Invalid API key.' }])))).rejects.toThrow('key 無效');
 });
 
 it('links to the same trip on Google Flights', () => {

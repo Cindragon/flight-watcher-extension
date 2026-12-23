@@ -1,6 +1,6 @@
 import { byId, el } from './dom';
 import { dates, money, route, shortDate } from './format';
-import { googleFlightsUrl } from './searchapi';
+import { googleFlightsUrl } from './serpapi';
 import { localDay } from './settings';
 import { isChecking, loadSettings, loadState, type Message } from './storage';
 import type { Watch, WatchState } from './types';
@@ -48,7 +48,7 @@ function card(watch: Watch, state: WatchState | undefined, checking: boolean): H
 
 async function render(): Promise<void> {
   const [settings, state, checking] = await Promise.all([loadSettings(), loadState(), isChecking()]);
-  const ready = settings.apiKey !== '' && settings.watches.length > 0;
+  const ready = settings.serpApiKey !== '' && settings.watches.length > 0;
   byId('setup').hidden = ready;
   trips.hidden = !ready;
   checkButton.hidden = !ready;

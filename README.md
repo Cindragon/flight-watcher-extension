@@ -12,7 +12,7 @@ npm run build
 
 1. Chrome 開啟 `chrome://extensions`，打開右上角的「開發人員模式」。
 2. 按「載入未封裝項目」，選這個專案的 `dist` 資料夾。
-3. 設定頁會自動打開：填 [SearchApi.io](https://www.searchapi.io/) 的 key、航線和日期，按「儲存設定」。
+3. 設定頁會自動打開：填 [SerpApi](https://serpapi.com/) 的 key、航線和日期，按「儲存設定」。
 
 更新程式後，重新執行 `npm run build`，再到 `chrome://extensions` 按重新整理。`dist` 資料夾移動或刪除後，擴充套件就不能用了。
 
@@ -29,14 +29,14 @@ npm run build
 
 - **Chrome 要開著才會查價**。錯過設定的時間，當天之後打開 Chrome 會補查；整天沒開，那天就沒有資料。
 - 每條航線每天查 1 次，最多 5 條，去程當天起停止查價。票價一律以台幣計算。
-- 查價失敗會自動重試，每次最多送出 3 次查詢；還是失敗就隔 2 小時再試，一天最多 3 輪。SearchApi.io 的說明是失敗的查詢不收費。
-- 新註冊的 SearchApi.io 帳號有 100 次免費查詢，用完要付費。設定頁的「測試 key」會顯示剩餘次數。
+- 查價失敗會自動重試，每次最多送出 3 次查詢；還是失敗就隔 2 小時再試，一天最多 3 輪。
+- SerpApi 免費方案每月 250 次查詢（以官網為準）。設定頁的「測試 key」會顯示剩餘次數，測試本身不扣次數。
 
 ## 資料與權限
 
 - API key、航線和價格紀錄只存在這台電腦的 Chrome（`chrome.storage.local`），**沒有加密**，也不會同步到其他裝置。移除擴充套件就會一起刪除。
-- key、航線和日期只會傳給 SearchApi.io，沒有其他伺服器，也沒有追蹤。
-- 權限：儲存資料、定時執行、顯示通知，以及連線到 `www.searchapi.io`。不會讀取你瀏覽的網頁。
+- key、航線和日期只會用 HTTPS 傳給 SerpApi，沒有其他伺服器，也沒有追蹤。SerpApi 只接受把 key 放在網址參數裡，所以錯誤訊息和紀錄都不會包含網址。
+- 權限：儲存資料、定時執行、顯示通知，以及連線到 `serpapi.com`。不會讀取你瀏覽的網頁。
 
 ## 開發
 
@@ -53,7 +53,7 @@ npm run test:e2e    # 在 Chromium 裡實際操作，用假的 API（需先 npx 
 | `src/background.ts` | 定時器、通知、訊息處理 |
 | `src/checker.ts` | 決定哪些航線該查、存結果、要不要通知 |
 | `src/deals.ts` | 判斷是不是好價 |
-| `src/searchapi.ts` | 呼叫 SearchApi.io、解析回應、錯誤分類 |
+| `src/serpapi.ts` | 呼叫 SerpApi、解析回應、錯誤分類 |
 | `src/settings.ts` | 驗證航線和設定 |
 | `src/popup.ts`、`src/options.ts` | 彈出視窗、設定頁 |
 

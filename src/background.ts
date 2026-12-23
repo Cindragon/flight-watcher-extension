@@ -1,7 +1,7 @@
 import { runChecks, type Mode } from './checker';
 import { dates, money, route } from './format';
 import { withRetry } from './retry';
-import { googleFlightsUrl, searchFlights } from './searchapi';
+import { googleFlightsUrl, searchFlights } from './serpapi';
 import { loadSettings, loadState, saveState, setChecking, type Message } from './storage';
 import type { Quote, Watch } from './types';
 
