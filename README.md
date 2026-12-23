@@ -12,7 +12,7 @@ npm run build
 
 1. Chrome 開啟 `chrome://extensions`，打開右上角的「開發人員模式」。
 2. 按「載入未封裝項目」，選這個專案的 `dist` 資料夾。
-3. 設定頁會自動打開：填 [SerpApi](https://serpapi.com/) 的 key、航線和日期，按「儲存設定」。
+3. 設定頁會自動打開：填 [SerpApi](https://serpapi.com/) 的 key、航線和日期，勾選同意後按「儲存設定」。
 
 更新程式後，重新執行 `npm run build`，再到 `chrome://extensions` 按重新整理，並重新打開設定頁。沒有重新整理的話，可能會連不上 SerpApi。`dist` 資料夾移動或刪除後，擴充套件就不能用了。
 
@@ -34,7 +34,8 @@ npm run build
 
 ## 資料與權限
 
-- API key、航線和價格紀錄只存在這台電腦的 Chrome（`chrome.storage.local`），**沒有加密**，也不會同步到其他裝置。移除擴充套件就會一起刪除。
+- API key、航線和價格紀錄以 AES-GCM 加密存在這台電腦的 Chrome，不會同步到其他裝置，移除擴充套件就會一起刪除。解密用的金鑰也在同一台電腦上，所以能使用這個 Chrome 的人仍然可能看到。
+- 在設定頁勾選同意之前，不會傳送任何資料。完整說明見[隱私權政策](PRIVACY.md)。
 - key、航線和日期只會用 HTTPS 傳給 SerpApi，沒有其他伺服器，也沒有追蹤。SerpApi 只接受把 key 放在網址參數裡，所以錯誤訊息和紀錄都不會包含網址。
 - 權限：儲存資料、定時執行、顯示通知，以及連線到 `serpapi.com`。不會讀取你瀏覽的網頁。
 
@@ -43,6 +44,8 @@ npm run build
 ```bash
 npm test            # 單元測試
 npm run typecheck
+npm run package     # 打包成上架用的 zip
+npm run store       # 重新產生商店截圖
 npm run test:e2e    # 在 Chromium 裡實際操作，用假的 API（需先 npx playwright install chromium）
 ```
 
@@ -55,6 +58,9 @@ npm run test:e2e    # 在 Chromium 裡實際操作，用假的 API（需先 npx 
 | `src/deals.ts` | 判斷是不是好價 |
 | `src/serpapi.ts` | 呼叫 SerpApi、解析回應、錯誤分類 |
 | `src/settings.ts` | 驗證航線和設定 |
+| `src/seal.ts`、`src/storage.ts` | 加密和存取資料 |
 | `src/popup.ts`、`src/options.ts` | 彈出視窗、設定頁 |
 
 瀏覽器版和 flight-watcher 用同一個 key 查同樣的航線時，額度會用掉兩份。
+
+上架 Chrome 線上應用程式商店的文字和步驟在 [store/listing.md](store/listing.md)。

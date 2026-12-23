@@ -2,7 +2,7 @@ import type { Settings, Watch } from './types';
 
 export const MAX_WATCHES = 5;
 export const CURRENCY = 'TWD';
-export const DEFAULTS: Settings = { serpApiKey: '', checkHour: 8, notify: 'deals', watches: [] };
+export const DEFAULTS: Settings = { serpApiKey: '', consent: false, checkHour: 8, notify: 'deals', watches: [] };
 
 const AIRPORTS = /^[A-Z]{3}(,[A-Z]{3}){0,4}$/;
 
@@ -64,6 +64,7 @@ export function readSettings(raw: unknown): Settings {
   const hour = s.checkHour;
   return {
     serpApiKey: typeof s.serpApiKey === 'string' ? s.serpApiKey : DEFAULTS.serpApiKey,
+    consent: s.consent === true,
     checkHour: Number.isInteger(hour) && hour! >= 0 && hour! <= 23 ? hour! : DEFAULTS.checkHour,
     notify: s.notify === 'every' ? 'every' : 'deals',
     watches: Array.isArray(s.watches) ? s.watches.filter(isWatch).slice(0, MAX_WATCHES) : [],

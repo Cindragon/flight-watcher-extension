@@ -4,3 +4,4 @@ dist-e2e/
 .env
 .claude/
 e2e/screenshots/
+store/*.zip

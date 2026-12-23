@@ -9,12 +9,14 @@ import { chromium } from 'playwright';
 
 const KEY = 'good-key';
 const searches = [];
+let requests = 0;
 const failOnce = new Set(['KIX', 'FUK']);
 
 const server = http.createServer((req, res) => {
   const url = new URL(req.url, 'http://localhost');
   const send = (status, body, delay = 0) =>
     setTimeout(() => res.writeHead(status, { 'Content-Type': 'application/json' }).end(JSON.stringify(body)), delay);
+  requests += 1;
   if (url.searchParams.get('api_key') !== KEY) return send(401, { error: 'Invalid API key.' });
   if (url.pathname === '/account.json') return send(200, { total_searches_left: 87 });
   const to = url.searchParams.get('arrival_id');
@@ -75,7 +77,15 @@ try {
   await options.getByText('請填入 API key').waitFor();
   await options.getByText('目的地請填').waitFor();
   assert.deepEqual(await sw.evaluate(() => chrome.storage.local.get()), {});
+  await options.getByText('請先勾選同意').waitFor();
   step('an incomplete form is not saved');
+
+  await options.getByLabel('API key', { exact: true }).fill(KEY);
+  await options.getByRole('button', { name: '測試 key' }).click();
+  await options.getByText('請先勾選同意').waitFor();
+  assert.equal(requests, 0);
+  await options.getByLabel('我同意').check();
+  step('nothing is sent before the user agrees');
 
   await options.getByLabel('API key', { exact: true }).fill('wrong');
   await options.getByRole('button', { name: '測試 key' }).click();
@@ -105,6 +115,11 @@ try {
   await options.setViewportSize({ width: 390, height: 800 });
   assert.ok(await options.evaluate(() => document.documentElement.scrollWidth <= innerWidth), 'options page scrolls sideways');
   await options.screenshot({ path: `${shots}/options-dark-narrow.png`, fullPage: true });
+
+  const stored = await sw.evaluate(async () => JSON.stringify(await chrome.storage.local.get()));
+  assert.match(stored, /"settings":\{"data":|"settings":\{"iv":/);
+  assert.ok(!stored.includes(KEY) && !stored.includes('KIX'), 'settings are readable in storage');
+  step('settings are saved encrypted');
 
   popup = await openPopup();
   await popup.getByText('TWD 7,333').first().waitFor({ timeout: 20_000 });
@@ -149,12 +164,13 @@ try {
 
   // Yesterday's data and a very slow answer, started by the alarm alone.
   await popup.close();
-  await sw.evaluate(async ([out]) => {
-    const { settings } = await chrome.storage.local.get('settings');
+  // Saved unencrypted, as versions before 1.0.0 did.
+  await sw.evaluate(async ([out, key]) => {
+    const settings = { serpApiKey: key, consent: true, checkHour: 8, notify: 'deals' };
     const slow = { id: 'slow', from: 'TPE', to: 'FUK', outbound: out };
     await chrome.storage.local.set({ settings: { ...settings, watches: [slow] } });
     await chrome.alarms.create('tick', { delayInMinutes: 0.01, periodInMinutes: 15 });
-  }, [day(80)]);
+  }, [day(80), KEY]);
   popup = await openPopup();
   await popup.getByText('TWD 6,100').first().waitFor({ timeout: 60_000 });
   assert.deepEqual(searches.slice(5), ['FUK', 'FUK']);

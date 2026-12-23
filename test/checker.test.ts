@@ -12,7 +12,7 @@ let now: number;
 let deps: Deps & { search: ReturnType<typeof vi.fn>; notify: ReturnType<typeof vi.fn> };
 
 beforeEach(() => {
-  settings = { serpApiKey: 'k', checkHour: 8, notify: 'deals', watches: [osaka] };
+  settings = { serpApiKey: 'k', consent: true, checkHour: 8, notify: 'deals', watches: [osaka] };
   state = {};
   now = at('2027-01-10T09:00:00');
   deps = {
@@ -144,4 +144,10 @@ it('retries failed trips at once after the settings are saved', async () => {
   await runChecks(deps, 'failed');
   expect(deps.search).toHaveBeenCalledTimes(3);
   expect(state.osa!.error).toBeUndefined();
+});
+
+it('sends nothing before the user agrees', async () => {
+  settings.consent = false;
+  await runChecks(deps, 'all');
+  expect(deps.search).not.toHaveBeenCalled();
 });

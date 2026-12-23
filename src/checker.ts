@@ -38,7 +38,7 @@ export function isDue(state: WatchState | undefined, now: number, checkHour: num
  */
 export async function runChecks(deps: Deps, mode: Mode = 'due'): Promise<void> {
   const settings = await deps.readSettings();
-  if (!settings.serpApiKey) return;
+  if (!settings.serpApiKey || !settings.consent) return;
   const saved = await deps.readState();
   const state: State = {};
   for (const { id } of settings.watches) if (saved[id]) state[id] = saved[id];

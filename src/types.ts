@@ -15,6 +15,8 @@ export interface Watch {
 export interface Settings {
   /** Named after the service, so a key saved for another one is never sent to it. */
   serpApiKey: string;
+  /** The user agreed to send the key and trips to SerpApi. Nothing is sent without it. */
+  consent: boolean;
   /** Local hour (0-23) from which the daily check may run. */
   checkHour: number;
   /** "deals": only unusually cheap fares. "every": every daily result. */

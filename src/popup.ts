@@ -48,7 +48,7 @@ function card(watch: Watch, state: WatchState | undefined, checking: boolean): H
 
 async function render(): Promise<void> {
   const [settings, state, checking] = await Promise.all([loadSettings(), loadState(), isChecking()]);
-  const ready = settings.serpApiKey !== '' && settings.watches.length > 0;
+  const ready = settings.serpApiKey !== '' && settings.consent && settings.watches.length > 0;
   byId('setup').hidden = ready;
   trips.hidden = !ready;
   checkButton.hidden = !ready;
