@@ -46,6 +46,8 @@ npm run typecheck
 npm run test:e2e    # 在 Chromium 裡實際操作，用假的 API（需先 npx playwright install chromium）
 ```
 
+每個 PR 和 `main` 的更新都會由 GitHub Actions 自動跑以上檢查，實測的畫面截圖可以在該次執行頁面下載。
+
 | 檔案 | 用途 |
 |------|------|
 | `src/background.ts` | 定時器、通知、訊息處理 |
