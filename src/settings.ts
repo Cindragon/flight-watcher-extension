@@ -1,0 +1,71 @@
+import type { Settings, Watch } from './types';
+
+export const MAX_WATCHES = 5;
+export const CURRENCY = 'TWD';
+export const DEFAULTS: Settings = { apiKey: '', checkHour: 8, notify: 'deals', watches: [] };
+
+const AIRPORTS = /^[A-Z]{3}(,[A-Z]{3}){0,4}$/;
+
+/** YYYY-MM-DD in the user's own time zone. */
+export function localDay(at: Date | number): string {
+  const d = new Date(at);
+  return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
+}
+
+/** Rejects well-formed but impossible dates such as 2027-02-30. */
+export function isDate(value: string): boolean {
+  if (!/^\d{4}-\d{2}-\d{2}$/.test(value)) return false;
+  const d = new Date(`${value}T00:00:00Z`);
+  return !Number.isNaN(d.getTime()) && d.toISOString().startsWith(value);
+}
+
+export function normalizeAirports(value: string): string {
+  return value.toUpperCase().replace(/[\s、，,]+/g, ',').replace(/^,|,$/g, '');
+}
+
+export interface WatchInput {
+  from: string;
+  to: string;
+  outbound: string;
+  return: string;
+}
+
+/** Checks one trip from the form. Error messages are shown to the user. */
+export function parseWatch(input: WatchInput, today: string): { watch: Watch } | { error: string } {
+  const from = normalizeAirports(input.from);
+  const to = normalizeAirports(input.to);
+  if (!AIRPORTS.test(from)) return { error: '出發地請填 3 個英文字母的機場代碼，例如 TPE' };
+  if (!AIRPORTS.test(to)) return { error: '目的地請填 3 個英文字母的機場代碼，例如 KIX 或 NRT,HND' };
+  if (from.split(',').some((code) => to.split(',').includes(code))) return { error: '出發地和目的地不能相同' };
+  if (!isDate(input.outbound)) return { error: '請選擇去程日期' };
+  if (input.outbound <= today) return { error: '去程日期要在今天之後' };
+  if (input.return && !isDate(input.return)) return { error: '回程日期不正確' };
+  if (input.return && input.return < input.outbound) return { error: '回程日期不能早於去程' };
+  const back = input.return || undefined;
+  return {
+    watch: { id: [from, to, input.outbound, back ?? 'oneway'].join('_'), from, to, outbound: input.outbound, return: back },
+  };
+}
+
+function isWatch(raw: unknown): raw is Watch {
+  const w = raw as Watch | null;
+  return (
+    typeof w?.id === 'string' &&
+    AIRPORTS.test(String(w.from)) &&
+    AIRPORTS.test(String(w.to)) &&
+    isDate(String(w.outbound)) &&
+    (w.return === undefined || isDate(String(w.return)))
+  );
+}
+
+/** Reads saved settings; anything missing or damaged falls back to a default. */
+export function readSettings(raw: unknown): Settings {
+  const s = (raw && typeof raw === 'object' ? raw : {}) as Partial<Settings>;
+  const hour = s.checkHour;
+  return {
+    apiKey: typeof s.apiKey === 'string' ? s.apiKey : DEFAULTS.apiKey,
+    checkHour: Number.isInteger(hour) && hour! >= 0 && hour! <= 23 ? hour! : DEFAULTS.checkHour,
+    notify: s.notify === 'every' ? 'every' : 'deals',
+    watches: Array.isArray(s.watches) ? s.watches.filter(isWatch).slice(0, MAX_WATCHES) : [],
+  };
+}

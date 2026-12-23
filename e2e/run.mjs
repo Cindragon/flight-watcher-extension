@@ -1,0 +1,169 @@
+// Loads the built extension in Chromium and uses it like a person would,
+// against a fake SearchApi on localhost. Run with: npm run test:e2e
+import assert from 'node:assert/strict';
+import { mkdir, mkdtemp, rm } from 'node:fs/promises';
+import http from 'node:http';
+import { tmpdir } from 'node:os';
+import path from 'node:path';
+import { chromium } from 'playwright';
+
+const KEY = 'good-key';
+const searches = [];
+const failOnce = new Set(['KIX', 'FUK']);
+
+const server = http.createServer((req, res) => {
+  const url = new URL(req.url, 'http://localhost');
+  const send = (status, body, delay = 0) =>
+    setTimeout(() => res.writeHead(status, { 'Content-Type': 'application/json' }).end(JSON.stringify(body)), delay);
+  if (req.headers.authorization !== `Bearer ${KEY}`) return send(401, { error: 'Invalid API key.' });
+  if (url.pathname.endsWith('/me')) return send(200, { account: { remaining_searches: 87 } });
+  const to = url.searchParams.get('arrival_id');
+  searches.push(to);
+  if (failOnce.delete(to)) return send(400, { error: `Google Flights doesn't recognize \`${to}\` in arrival_id.` });
+  const fares = {
+    KIX: { price: 7333, airline: '<img src=x onerror=alert(1)>', level: 'low' },
+    'NRT,HND': { price: 8236, airline: 'EVA Air', level: 'typical' },
+    FUK: { price: 6100, airline: 'Tigerair Taiwan', level: 'typical', delay: 27_000 }, // as slow as real ones get
+  };
+  const fare = fares[to];
+  if (!fare) return send(200, {});
+  return send(200, { best_flights: [{ price: fare.price, flights: [{ airline: fare.airline }] }], price_insights: { price_level: fare.level } }, fare.delay);
+});
+await new Promise((resolve, reject) => server.on('error', reject).listen(43117, '127.0.0.1', resolve));
+
+const extension = path.resolve('dist-e2e');
+const profile = await mkdtemp(path.join(tmpdir(), 'fw-ext-'));
+const shots = path.resolve('e2e/screenshots');
+await mkdir(shots, { recursive: true });
+const launch = () =>
+  chromium.launchPersistentContext(profile, {
+    channel: 'chromium',
+    headless: true,
+    locale: 'zh-TW',
+    viewport: { width: 900, height: 1000 },
+    args: [`--disable-extensions-except=${extension}`, `--load-extension=${extension}`],
+  });
+const worker = async (context) => context.serviceWorkers()[0] ?? context.waitForEvent('serviceworker');
+const day = (offset) => new Date(Date.now() + offset * 86_400_000).toLocaleDateString('sv');
+const problems = [];
+const watchErrors = (page) => page.on('pageerror', (e) => problems.push(e.message)).on('dialog', (d) => (problems.push('dialog'), d.dismiss()));
+const step = (text) => console.log(`✓ ${text}`);
+
+let context = await launch();
+try {
+  let sw = await worker(context);
+  const base = `chrome-extension://${new URL(sw.url()).host}`;
+  const openPopup = async () => {
+    const page = await context.newPage();
+    watchErrors(page);
+    await page.setViewportSize({ width: 360, height: 560 });
+    await page.goto(`${base}/popup.html`);
+    return page;
+  };
+
+  let popup = await openPopup();
+  await popup.getByText('開始設定').waitFor();
+  assert.equal(await popup.locator('#check').isVisible(), false);
+  await popup.screenshot({ path: `${shots}/popup-empty.png` });
+  await popup.close();
+  step('a new user is sent to the settings');
+
+  const options = await context.newPage();
+  watchErrors(options);
+  await options.goto(`${base}/options.html`);
+  await options.getByRole('button', { name: '儲存設定' }).click();
+  await options.getByText('請填入 API key').waitFor();
+  await options.getByText('目的地請填').waitFor();
+  assert.deepEqual(await sw.evaluate(() => chrome.storage.local.get()), {});
+  step('an incomplete form is not saved');
+
+  await options.getByLabel('API key', { exact: true }).fill('wrong');
+  await options.getByRole('button', { name: '測試 key' }).click();
+  await options.getByText('API key 無效').waitFor();
+  await options.getByLabel('API key', { exact: true }).fill(KEY);
+  await options.getByRole('button', { name: '測試 key' }).click();
+  await options.getByText('還剩 87 次查詢').waitFor();
+  assert.equal(searches.length, 0);
+  step('the key is checked without a flight search');
+
+  const fill = async (n, to, out, back) => {
+    const row = options.locator('fieldset').nth(n);
+    await row.getByLabel('目的地').fill(to);
+    await row.getByLabel('去程').fill(out);
+    if (back) await row.getByLabel('回程').fill(back);
+  };
+  await fill(0, 'nrt,hnd', day(80), day(85));
+  await options.getByRole('button', { name: '新增航線' }).click();
+  await fill(1, 'nrt,hnd', day(80), day(85));
+  await options.getByRole('button', { name: '儲存設定' }).click();
+  await options.getByText('這條航線重複了').waitFor();
+  await fill(1, 'KIX', day(80), day(85));
+  await options.getByRole('button', { name: '儲存設定' }).click();
+  await options.getByText('已儲存').waitFor();
+  await options.screenshot({ path: `${shots}/options.png`, fullPage: true });
+  await options.emulateMedia({ colorScheme: 'dark' });
+  await options.setViewportSize({ width: 390, height: 800 });
+  assert.ok(await options.evaluate(() => document.documentElement.scrollWidth <= innerWidth), 'options page scrolls sideways');
+  await options.screenshot({ path: `${shots}/options-dark-narrow.png`, fullPage: true });
+
+  popup = await openPopup();
+  await popup.getByText('TWD 7,333').first().waitFor({ timeout: 20_000 });
+  await popup.getByText('TWD 8,236').first().waitFor();
+  assert.deepEqual(searches, ['NRT,HND', 'KIX', 'KIX']);
+  assert.equal(await popup.locator('img').count(), 0);
+  await popup.getByText('<img src=x').waitFor();
+  assert.match(await popup.getByRole('link').first().getAttribute('href'), /^https:\/\/www\.google\.com\/travel\/flights\?/);
+  assert.ok(await popup.evaluate(() => document.documentElement.scrollWidth <= innerWidth), 'popup scrolls sideways');
+  step('saving looks up both trips, retrying the one that failed');
+
+  const shown = await sw.evaluate(() => chrome.notifications.getAll());
+  assert.deepEqual(Object.keys(shown).map((id) => id.split('_')[1]), ['KIX']);
+  step('only the deal is notified');
+
+  await popup.getByRole('button', { name: '立即查價' }).click();
+  await popup.getByRole('button', { name: '查價中…' }).waitFor();
+  await popup.getByRole('button', { name: '立即查價' }).waitFor();
+  assert.equal(searches.length, 5);
+  assert.equal(await sw.evaluate(() => chrome.action.getBadgeText({})), '');
+  await popup.screenshot({ path: `${shots}/popup.png`, fullPage: true });
+  await popup.emulateMedia({ colorScheme: 'dark' });
+  await popup.screenshot({ path: `${shots}/popup-dark.png`, fullPage: true });
+  step('a manual check works and does not repeat the alert');
+
+  await options.setViewportSize({ width: 900, height: 1000 });
+  await options.getByRole('button', { name: '傳送測試通知' }).click();
+  await options.getByText('已送出').waitFor();
+  assert.ok('test' in (await sw.evaluate(() => chrome.notifications.getAll())));
+  step('the test notification is shown');
+
+  await context.close();
+  context = await launch();
+  sw = await worker(context);
+  popup = await openPopup();
+  await popup.getByText('TWD 7,333').first().waitFor();
+  await new Promise((r) => setTimeout(r, 1500));
+  assert.equal(searches.length, 5);
+  const alarm = await sw.evaluate(() => chrome.alarms.get('tick'));
+  assert.equal(alarm?.periodInMinutes, 15);
+  step('after a restart: settings kept, alarm set, no second search that day');
+
+  // Yesterday's data and a very slow answer, started by the alarm alone.
+  await popup.close();
+  await sw.evaluate(async ([out]) => {
+    const { settings } = await chrome.storage.local.get('settings');
+    const slow = { id: 'slow', from: 'TPE', to: 'FUK', outbound: out };
+    await chrome.storage.local.set({ settings: { ...settings, watches: [slow] } });
+    await chrome.alarms.create('tick', { delayInMinutes: 0.01, periodInMinutes: 15 });
+  }, [day(80)]);
+  popup = await openPopup();
+  await popup.getByText('TWD 6,100').first().waitFor({ timeout: 60_000 });
+  assert.deepEqual(searches.slice(5), ['FUK', 'FUK']);
+  step('the alarm runs a check, and the worker survives a 27s answer after a retry');
+
+  assert.deepEqual(problems, []);
+  console.log('All good.');
+} finally {
+  await context.close();
+  server.close();
+  await rm(profile, { recursive: true, force: true, maxRetries: 5 });
+}

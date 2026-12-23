@@ -1,0 +1,54 @@
+import { describe, expect, it } from 'vitest';
+import { dates, money, route } from '../src/format';
+import { isDate, parseWatch, readSettings } from '../src/settings';
+
+const input = { from: 'tpe', to: ' nrt、hnd ', outbound: '2027-03-19', return: '2027-03-24' };
+const parse = (change: Partial<typeof input>) => parseWatch({ ...input, ...change }, '2026-12-23');
+
+describe('parseWatch', () => {
+  it('tidies airport codes and derives an id from the trip', () => {
+    expect(parse({})).toEqual({
+      watch: { id: 'TPE_NRT,HND_2027-03-19_2027-03-24', from: 'TPE', to: 'NRT,HND', outbound: '2027-03-19', return: '2027-03-24' },
+    });
+    expect(parse({ return: '' })).toMatchObject({ watch: { id: 'TPE_NRT,HND_2027-03-19_oneway', return: undefined } });
+  });
+
+  it.each([
+    [{ from: '' }, /出發地/],
+    [{ to: '東京' }, /目的地/],
+    [{ to: 'KIX&api_key=x' }, /目的地/],
+    [{ to: 'TPE' }, /不能相同/],
+    [{ outbound: '' }, /去程日期/],
+    [{ outbound: '2027-02-30' }, /去程日期/],
+    [{ outbound: '2026-12-23' }, /今天之後/],
+    [{ return: '2027-03-18' }, /早於去程/],
+  ])('rejects %j', (change, message) => {
+    expect(parse(change)).toEqual({ error: expect.stringMatching(message) });
+  });
+});
+
+it('knows real calendar dates', () => {
+  expect(isDate('2028-02-29')).toBe(true);
+  expect(isDate('2027-02-29')).toBe(false);
+  expect(isDate('2027-13-01')).toBe(false);
+});
+
+describe('readSettings', () => {
+  it.each([undefined, null, 'junk', {}, { watches: 'x', checkHour: 99, notify: 1, apiKey: 5 }])('falls back to defaults for %j', (raw) => {
+    expect(readSettings(raw)).toEqual({ apiKey: '', checkHour: 8, notify: 'deals', watches: [] });
+  });
+
+  it('drops damaged trips and keeps midnight as a valid hour', () => {
+    const good = { id: 'a', from: 'TPE', to: 'KIX', outbound: '2027-03-19' };
+    const s = readSettings({ apiKey: 'k', checkHour: 0, notify: 'every', watches: [null, good, { ...good, to: 'x' }] });
+    expect(s).toEqual({ apiKey: 'k', checkHour: 0, notify: 'every', watches: [good] });
+  });
+});
+
+it('formats trips for people', () => {
+  const w = { id: 'a', from: 'TPE', to: 'NRT,HND', outbound: '2027-03-09', return: '2027-10-24' };
+  expect(route(w)).toBe('TPE ⇄ NRT/HND');
+  expect(dates(w)).toBe('2027/3/9 – 10/24');
+  expect(dates({ ...w, return: undefined })).toBe('2027/3/9 單程');
+  expect(money(8236.4)).toBe('TWD 8,236');
+});

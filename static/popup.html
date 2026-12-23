@@ -1,0 +1,22 @@
+<!doctype html>
+<html lang="zh-Hant">
+<head>
+  <meta charset="utf-8">
+  <title>機票好價通知</title>
+  <link rel="stylesheet" href="ui.css">
+</head>
+<body class="popup">
+  <header>
+    <h1>機票好價通知</h1>
+    <button id="open-options" type="button" class="plain">設定</button>
+  </header>
+  <section id="setup" hidden>
+    <p>填入 API key 和想追蹤的航線，就會開始每天查價。</p>
+    <button id="start-setup" type="button">開始設定</button>
+  </section>
+  <main id="trips" aria-live="polite"></main>
+  <button id="check" type="button" hidden>立即查價</button>
+  <p id="footer" class="muted"></p>
+  <script type="module" src="popup.js"></script>
+</body>
+</html>
