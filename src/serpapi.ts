@@ -47,6 +47,19 @@ export function parseFlights(body: Json): Quote | null {
 }
 
 /**
+ * Whether Chrome lets the extension reach SerpApi. False after an update that
+ * was not reloaded (new pages, old permissions), or if the user turned it off.
+ */
+async function hasAccess(): Promise<boolean> {
+  try {
+    const { protocol, hostname } = new URL(__API_BASE__);
+    return await chrome.permissions.contains({ origins: [`${protocol}//${hostname}/*`] });
+  } catch {
+    return true; // Unknown: let the caller report a connection problem.
+  }
+}
+
+/**
  * SerpApi only accepts the key as a query parameter, so the URL is a secret:
  * it must never reach an error message, the log, or storage.
  */
@@ -63,9 +76,12 @@ async function get(path: string, params: URLSearchParams, apiKey: string, fetchI
     });
     text = await res.text();
   } catch (err) {
-    throw new TransientError(
-      err instanceof Error && err.name === 'TimeoutError' ? 'SerpApi 太久沒有回應' : '連不上 SerpApi，請檢查網路',
-    );
+    if (err instanceof Error && err.name === 'TimeoutError') throw new TransientError('SerpApi 太久沒有回應');
+    // A blocked request looks just like a network error, so ask Chrome.
+    if (!(await hasAccess())) {
+      throw new Error('Chrome 沒有允許連線到 SerpApi。請到 chrome://extensions 重新整理這個擴充套件，再重新打開這個頁面');
+    }
+    throw new TransientError('連不上 SerpApi，請檢查網路');
   }
 
   let body: unknown;

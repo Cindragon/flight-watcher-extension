@@ -1,7 +1,7 @@
 {
   "manifest_version": 3,
   "name": "機票好價通知",
-  "version": "0.2.0",
+  "version": "0.2.1",
   "description": "每天自動查詢你設定的航線，票價特別便宜時跳出通知。",
   "minimum_chrome_version": "120",
   "permissions": ["storage", "alarms", "notifications"],
