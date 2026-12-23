@@ -18,7 +18,12 @@
       </div>
       <label class="check"><input id="show-key" type="checkbox"> 顯示 key</label>
       <p id="key-note" class="note" role="status"></p>
-      <p class="muted">key 只存在這台電腦的 Chrome 裡，沒有加密，只會傳給 SerpApi。共用電腦請不要填。</p>
+      <div class="consent">
+        <p>查價時，會把你的 <strong>API key、航線和日期</strong>傳給 SerpApi，用來查詢票價。這些資料和價格紀錄會加密存在這台電腦的 Chrome 裡，不會傳給其他人。</p>
+        <label class="check"><input id="consent" type="checkbox"> 我同意傳送以上資料給 SerpApi</label>
+        <p id="consent-note" class="note" role="alert"></p>
+        <p class="muted"><a href="https://github.com/Cindragon/flight-watcher-extension/blob/main/PRIVACY.md" target="_blank" rel="noopener noreferrer">隱私權政策</a>。能使用這台電腦的人仍然可能看到 key，共用電腦請不要填。</p>
+      </div>
     </section>
 
     <section>

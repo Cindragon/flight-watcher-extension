@@ -1,6 +1,6 @@
 {
   "name": "flight-watcher-extension",
-  "version": "0.2.1",
+  "version": "1.0.0",
   "private": true,
   "type": "module",
   "description": "Chrome extension that checks flight prices daily and notifies you of good fares",
@@ -9,6 +9,8 @@
   },
   "scripts": {
     "build": "node scripts/build.mjs",
+    "package": "node scripts/build.mjs && node scripts/package.mjs",
+    "store": "node scripts/build.mjs && node scripts/store.mjs",
     "typecheck": "tsc --noEmit",
     "test": "vitest run",
     "test:e2e": "node scripts/build.mjs --e2e && node e2e/run.mjs"

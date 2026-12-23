@@ -34,14 +34,14 @@ it('knows real calendar dates', () => {
 });
 
 describe('readSettings', () => {
-  it.each([undefined, null, 'junk', {}, { watches: 'x', checkHour: 99, notify: 1, serpApiKey: 5 }])('falls back to defaults for %j', (raw) => {
-    expect(readSettings(raw)).toEqual({ serpApiKey: '', checkHour: 8, notify: 'deals', watches: [] });
+  it.each([undefined, null, 'junk', {}, { watches: 'x', checkHour: 99, notify: 1, serpApiKey: 5, consent: 'yes' }])('falls back to defaults for %j', (raw) => {
+    expect(readSettings(raw)).toEqual({ serpApiKey: '', consent: false, checkHour: 8, notify: 'deals', watches: [] });
   });
 
   it('drops damaged trips and keeps midnight as a valid hour', () => {
     const good = { id: 'a', from: 'TPE', to: 'KIX', outbound: '2027-03-19' };
-    const s = readSettings({ serpApiKey: 'k', checkHour: 0, notify: 'every', watches: [null, good, { ...good, to: 'x' }] });
-    expect(s).toEqual({ serpApiKey: 'k', checkHour: 0, notify: 'every', watches: [good] });
+    const s = readSettings({ serpApiKey: 'k', consent: true, checkHour: 0, notify: 'every', watches: [null, good, { ...good, to: 'x' }] });
+    expect(s).toEqual({ serpApiKey: 'k', consent: true, checkHour: 0, notify: 'every', watches: [good] });
   });
 });
 

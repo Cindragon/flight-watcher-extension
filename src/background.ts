@@ -65,7 +65,12 @@ async function ensureAlarm(): Promise<void> {
 void ensureAlarm();
 
 chrome.runtime.onInstalled.addListener(({ reason }) => {
-  if (reason === 'install') void chrome.runtime.openOptionsPage();
+  // Also after an update from a version that did not ask for consent yet.
+  if (reason === 'install' || reason === 'update') {
+    void loadSettings().then(({ consent }) => {
+      if (!consent) return chrome.runtime.openOptionsPage();
+    });
+  }
   void check('due');
 });
 chrome.runtime.onStartup.addListener(() => void check('due'));

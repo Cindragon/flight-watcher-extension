@@ -14,6 +14,7 @@ const AIRPORTS: [string, string][] = [
 
 const form = byId<HTMLFormElement>('form');
 const keyInput = byId<HTMLInputElement>('api-key');
+const consentInput = byId<HTMLInputElement>('consent');
 const hourInput = byId<HTMLSelectElement>('hour');
 const rows = byId('rows');
 const addButton = byId<HTMLButtonElement>('add');
@@ -78,6 +79,12 @@ function addRow(watch?: Watch): Row {
   return row;
 }
 
+/** Nothing may be sent to SerpApi before the user agrees. */
+function hasConsent(): boolean {
+  say(byId('consent-note'), consentInput.checked ? '' : '請先勾選同意，才能測試 key 和查價', 'error');
+  return consentInput.checked;
+}
+
 /** Returns null, with messages next to the fields, if anything needs fixing. */
 function readForm(): Settings | null {
   const watches: Watch[] = [];
@@ -97,9 +104,10 @@ function readForm(): Settings | null {
     say(byId('key-note'), '請填入 API key', 'error');
     valid = false;
   }
+  if (!hasConsent()) valid = false;
   if (!valid) return null;
   const notify = new FormData(form).get('notify') === 'every' ? 'every' : 'deals';
-  return { serpApiKey, checkHour: Number(hourInput.value), notify, watches };
+  return { serpApiKey, consent: true, checkHour: Number(hourInput.value), notify, watches };
 }
 
 const send = (message: Message): Promise<{ ok: boolean; error?: string }> => chrome.runtime.sendMessage(message);
@@ -125,6 +133,7 @@ testKey.addEventListener('click', async () => {
   const note = byId('key-note');
   const key = keyInput.value.trim();
   if (!key) return say(note, '請先填入 API key', 'error');
+  if (!hasConsent()) return;
   testKey.disabled = true;
   say(note, '測試中…');
   try {
@@ -152,15 +161,20 @@ byId('test-notification').addEventListener('click', async () => {
   }
 });
 addButton.addEventListener('click', () => addRow());
+consentInput.addEventListener('change', () => say(byId('consent-note'), ''));
 
 async function start(): Promise<void> {
   byId('airports').append(...AIRPORTS.map(([value, label]) => el('option', { value, label: `${label} ${value}` })));
   hourInput.append(...Array.from({ length: 24 }, (_, h) => el('option', { value: String(h), textContent: `${String(h).padStart(2, '0')}:00` })));
   const settings = await loadSettings();
+  consentInput.checked = settings.consent;
   keyInput.value = settings.serpApiKey;
   hourInput.value = String(settings.checkHour);
   form.querySelector<HTMLInputElement>(`input[name=notify][value=${settings.notify}]`)!.checked = true;
   settings.watches.forEach(addRow);
   if (!settings.watches.length) addRow();
 }
-void start();
+start().catch((err: unknown) => {
+  console.error(err);
+  say(byId('save-note'), '讀不到已儲存的設定，請重新整理這個頁面', 'error');
+});

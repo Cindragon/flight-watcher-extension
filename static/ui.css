@@ -68,6 +68,9 @@ input[type=checkbox], input[type=radio] { accent-color: var(--accent); margin: 0
 .inline { display: flex; gap: 8px; margin: 12px 0 8px; }
 .inline input { flex: 1; min-width: 0; }
 .check { display: flex; align-items: center; gap: 8px; padding: 4px 0; }
+/* Room for the notice, so it reads as part of the form and not as fine print. */
+.consent { margin-top: 12px; padding: 12px 16px; background: var(--surface); border: 1px solid var(--line); border-radius: 8px; }
+.consent .note:empty { min-height: 0; }
 .hour { display: block; margin: 12px 0 4px; }
 .hour select { margin-left: 8px; }
 fieldset { margin: 16px 0; padding: 8px 16px 12px; border: 1px solid var(--line); border-radius: 8px; background: var(--surface); min-width: 0; }
