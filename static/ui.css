@@ -47,8 +47,8 @@ button:disabled { opacity: .55; cursor: default; }
 #setup button { margin-top: 12px; }
 #check { width: 100%; margin: 12px 0 8px; }
 #favourites { margin-top: 16px; }
-#favourites h2 { font-size: 14px; margin-bottom: 8px; }
-#favourites h2 .muted { font-weight: 400; margin-left: 4px; }
+#favourites > h2 { font-size: 14px; margin-bottom: 8px; }
+#favourites > h2 .muted { font-weight: 400; margin-left: 4px; }
 .trips { display: grid; gap: 8px; }
 .trip { display: grid; grid-template-columns: 1fr auto; gap: 4px 12px; padding: 12px; background: var(--surface); border: 1px solid var(--line); border-radius: 8px; }
 .trip.deal { background: var(--deal-bg); border-color: var(--deal); }
