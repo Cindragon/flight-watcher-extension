@@ -14,7 +14,7 @@ npm run build
 2. 按「載入未封裝項目」，選這個專案的 `dist` 資料夾。
 3. 設定頁會自動打開：填 [SerpApi](https://serpapi.com/) 的 key、航線和日期，按「儲存設定」。
 
-更新程式後，重新執行 `npm run build`，再到 `chrome://extensions` 按重新整理。`dist` 資料夾移動或刪除後，擴充套件就不能用了。
+更新程式後，重新執行 `npm run build`，再到 `chrome://extensions` 按重新整理，並重新打開設定頁。沒有重新整理的話，可能會連不上 SerpApi。`dist` 資料夾移動或刪除後，擴充套件就不能用了。
 
 ## 什麼時候通知
 

@@ -1,4 +1,4 @@
-import { expect, it, vi } from 'vitest';
+import { afterEach, expect, it, vi } from 'vitest';
 import { withRetry } from '../src/retry';
 import { checkKey, googleFlightsUrl, parseFlights, searchFlights } from '../src/serpapi';
 
@@ -18,6 +18,8 @@ function scripted(...steps: Step[]) {
 const asFetch = (f: ReturnType<typeof scripted>) => f as unknown as typeof fetch;
 const search = (f: ReturnType<typeof scripted>, delays: number[] = []) =>
   withRetry(() => searchFlights(watch, 'secret', asFetch(f)), { random: () => 1, sleep: async (ms) => delays.push(ms) });
+
+afterEach(() => vi.unstubAllGlobals());
 
 it('picks the cheapest priced flight', () => {
   expect(
@@ -60,6 +62,23 @@ it.each<[string, Step]>([
   const err = await search(scripted(failure)).catch((e: unknown) => e);
   expect(err).toBeInstanceOf(Error);
   expect(String(err) + (err as Error).stack + String((err as Error).cause)).not.toContain('secret');
+});
+
+it('explains a missing permission instead of blaming the network, and does not retry', async () => {
+  const contains = vi.fn(async () => false);
+  vi.stubGlobal('chrome', { permissions: { contains } });
+  const blocked = scripted(new TypeError('Failed to fetch'));
+  await expect(search(blocked)).rejects.toThrow('重新整理');
+  expect(blocked).toHaveBeenCalledTimes(1);
+  expect(contains).toHaveBeenCalledWith({ origins: ['https://api.test/*'] });
+
+  contains.mockResolvedValue(true);
+  const offline = scripted(new TypeError('Failed to fetch'));
+  await expect(search(offline)).rejects.toThrow('請檢查網路');
+  expect(offline).toHaveBeenCalledTimes(3);
+
+  contains.mockRejectedValue(new Error('unavailable'));
+  await expect(checkKey('secret', asFetch(scripted(new TypeError('Failed to fetch'))))).rejects.toThrow('請檢查網路');
 });
 
 it('treats "no results" as no flights', async () => {
