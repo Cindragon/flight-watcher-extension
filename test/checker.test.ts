@@ -151,3 +151,27 @@ it('sends nothing before the user agrees', async () => {
   await runChecks(deps, 'all');
   expect(deps.search).not.toHaveBeenCalled();
 });
+
+it('looks up a favourite only when asked for it by name', async () => {
+  settings.watches = [osaka, { ...tokyo, favourite: true }];
+  await runChecks(deps);
+  await runChecks(deps, 'failed');
+  await runChecks(deps, 'all');
+  expect(state.tyo).toBeUndefined();
+  deps.search.mockClear();
+  deps.search.mockResolvedValue({ price: 7700, summary: '直飛' });
+  await runChecks(deps, { only: 'tyo' });
+  expect(deps.search).toHaveBeenCalledTimes(1);
+  expect(state.tyo!.points).toEqual([{ day: '2027-01-10', price: 7700, summary: '直飛' }]);
+  await runChecks(deps, { only: 'unknown' });
+  expect(deps.search).toHaveBeenCalledTimes(1);
+});
+
+it('keeps the history of a trip that becomes a favourite', async () => {
+  await runChecks(deps);
+  settings.watches = [{ ...osaka, favourite: true }, tokyo];
+  now = at('2027-01-11T09:00:00');
+  await runChecks(deps);
+  expect(state.osa!.points).toHaveLength(1);
+  expect(state.tyo!.points).toHaveLength(1);
+});

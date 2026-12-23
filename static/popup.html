@@ -14,9 +14,13 @@
     <p>填入 API key 和想追蹤的航線，就會開始每天查價。</p>
     <button id="start-setup" type="button">開始設定</button>
   </section>
-  <main id="trips" aria-live="polite"></main>
+  <main id="trips" class="trips" aria-live="polite"></main>
   <button id="check" type="button" hidden>立即查價</button>
   <p id="footer" class="muted"></p>
+  <section id="favourites" aria-live="polite" hidden>
+    <h2>最愛 <span class="muted">不會自動查價</span></h2>
+    <div id="favourite-trips" class="trips"></div>
+  </section>
   <script type="module" src="popup.js"></script>
 </body>
 </html>

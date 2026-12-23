@@ -1,6 +1,6 @@
 import { byId, el } from './dom';
 import { checkKey } from './serpapi';
-import { localDay, MAX_WATCHES, parseWatch, type WatchInput } from './settings';
+import { localDay, MAX_DAILY, MAX_WATCHES, parseWatch, type WatchInput } from './settings';
 import { loadSettings, saveSettings, type Message } from './storage';
 import type { Settings, Watch } from './types';
 
@@ -21,6 +21,7 @@ const addButton = byId<HTMLButtonElement>('add');
 
 interface Row {
   root: HTMLElement;
+  daily: HTMLInputElement;
   error: HTMLElement;
   read(): WatchInput;
 }
@@ -33,7 +34,9 @@ function say(target: HTMLElement, text: string, kind: 'ok' | 'error' | '' = ''):
 
 function refresh(): void {
   addButton.disabled = current.length >= MAX_WATCHES;
-  byId('usage').textContent = `${current.length} 條航線，每月大約用掉 ${current.length * 30} 次查詢。最多 ${MAX_WATCHES} 條。`;
+  const daily = current.filter((row) => row.daily.checked).length;
+  byId('usage').textContent =
+    `每天查 ${daily} 條（最多 ${MAX_DAILY} 條），每月大約用掉 ${daily * 30} 次查詢。最愛 ${current.length - daily} 條，不會自動查價。總共最多 ${MAX_WATCHES} 條。`;
   current.forEach((row, i) => (row.root.querySelector('legend')!.textContent = `航線 ${i + 1}`));
 }
 
@@ -50,6 +53,11 @@ function addRow(watch?: Watch): Row {
   const to = airport(watch?.to ?? '', '例如 NRT,HND');
   const outbound = el('input', { type: 'date', value: watch?.outbound ?? '', min });
   const back = el('input', { type: 'date', value: watch?.return ?? '', min });
+  const daily = el('input', {
+    type: 'checkbox',
+    checked: watch ? !watch.favourite : current.filter((row) => row.daily.checked).length < MAX_DAILY,
+  });
+  daily.addEventListener('change', refresh);
   const remove = el('button', { type: 'button', className: 'plain', textContent: '移除' });
   const error = el('p', { className: 'note error' });
   error.setAttribute('role', 'alert');
@@ -59,13 +67,15 @@ function addRow(watch?: Watch): Row {
     {},
     el('legend'),
     el('div', { className: 'grid' }, label('出發地', from), label('目的地', to), label('去程', outbound), label('回程（單程免填）', back)),
+    el('label', { className: 'check daily' }, daily, '每天自動查價（取消勾選就只放在最愛）'),
     error,
     remove,
   );
   const row: Row = {
     root,
+    daily,
     error,
-    read: () => ({ from: from.value, to: to.value, outbound: outbound.value, return: back.value }),
+    read: () => ({ from: from.value, to: to.value, outbound: outbound.value, return: back.value, favourite: !daily.checked }),
   };
   outbound.addEventListener('change', () => (back.min = outbound.value || min));
   remove.addEventListener('click', () => {
@@ -94,7 +104,9 @@ function readForm(): Settings | null {
     let problem = 'error' in result ? result.error : '';
     if ('watch' in result) {
       if (watches.some((w) => w.id === result.watch.id)) problem = '這條航線重複了';
-      else watches.push(result.watch);
+      else if (!result.watch.favourite && watches.filter((w) => !w.favourite).length >= MAX_DAILY) {
+        problem = `每天最多查 ${MAX_DAILY} 條，請取消勾選「每天自動查價」，改放在最愛`;
+      } else watches.push(result.watch);
     }
     say(row.error, problem, 'error');
     if (problem) valid = false;
@@ -123,7 +135,12 @@ form.addEventListener('submit', async (event) => {
     console.error(err);
     return say(note, '儲存失敗，請再試一次', 'error');
   }
-  say(note, settings.watches.length ? '已儲存。新的航線正在查第一次價格，點工具列的圖示可以看結果。' : '已儲存。加入航線後才會開始查價。', 'ok');
+  const saved = settings.watches.some((w) => !w.favourite)
+    ? '已儲存。新的航線正在查第一次價格，點工具列的圖示可以看結果。'
+    : settings.watches.length
+      ? '已儲存到最愛。點工具列的圖示，可以隨時查一次價格。'
+      : '已儲存。加入航線後才會開始查價。';
+  say(note, saved, 'ok');
   // A corrected key or a new trip should show a price without waiting for tomorrow.
   send({ type: 'check', mode: 'failed' }).catch((err: unknown) => console.warn(err));
 });

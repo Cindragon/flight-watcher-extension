@@ -23,6 +23,7 @@ const server = http.createServer((req, res) => {
   searches.push(to);
   if (failOnce.delete(to)) return send(503, { error: "We couldn't get valid results for this search. Please try again later." });
   const fares = {
+    OKA: { price: 5200, airline: 'Peach', level: 'typical' },
     KIX: { price: 7333, airline: '<img src=x onerror=alert(1)>', level: 'low' },
     'NRT,HND': { price: 8236, airline: 'EVA Air', level: 'typical' },
     FUK: { price: 6100, airline: 'Tigerair Taiwan', level: 'typical', delay: 27_000 }, // as slow as real ones get
@@ -126,7 +127,7 @@ try {
   await popup.getByText('TWD 8,236').first().waitFor();
   assert.deepEqual(searches, ['NRT,HND', 'KIX', 'KIX']);
   assert.equal(await popup.locator('img').count(), 0);
-  await popup.getByText('<img src=x').waitFor();
+  await popup.getByText('<img src=x').first().waitFor();
   assert.match(await popup.getByRole('link').first().getAttribute('href'), /^https:\/\/www\.google\.com\/travel\/flights\?/);
   assert.ok(await popup.evaluate(() => document.documentElement.scrollWidth <= innerWidth), 'popup scrolls sideways');
   step('saving looks up both trips, retrying the one that failed');
@@ -145,7 +146,31 @@ try {
   await popup.screenshot({ path: `${shots}/popup-dark.png`, fullPage: true });
   step('a manual check works and does not repeat the alert');
 
+  await options.emulateMedia({ colorScheme: 'light' });
   await options.setViewportSize({ width: 900, height: 1000 });
+  await options.getByRole('button', { name: '新增航線' }).click();
+  await fill(2, 'OKA', day(90));
+  await options.locator('fieldset').nth(2).getByLabel('每天自動查價').uncheck();
+  await options.getByText('最愛 1 條').waitFor();
+  await options.getByRole('button', { name: '儲存設定' }).click();
+  await options.getByText('已儲存').waitFor();
+  await popup.emulateMedia({ colorScheme: 'light' });
+  await popup.getByText('還沒查過價格').waitFor();
+  await new Promise((r) => setTimeout(r, 1000));
+  assert.equal(searches.length, 5);
+  await popup.getByRole('button', { name: '查一次' }).click();
+  await popup.getByText('TWD 5,200').first().waitFor();
+  assert.deepEqual(searches.splice(5), ['OKA']);
+  await popup.getByText('上次查到的價格').waitFor();
+  step('a favourite costs nothing until it is checked by hand');
+
+  await popup.getByText('價格紀錄').nth(2).click();
+  await popup.getByRole('list', { name: '價格紀錄' }).getByText('Peach').waitFor();
+  assert.ok(await popup.evaluate(() => document.documentElement.scrollWidth <= innerWidth), 'popup scrolls sideways');
+  await popup.screenshot({ path: `${shots}/popup-favourite.png`, fullPage: true });
+  await options.screenshot({ path: `${shots}/options-favourite.png`, fullPage: true });
+  step('earlier prices can be opened');
+
   await options.getByRole('button', { name: '傳送測試通知' }).click();
   await options.getByText('已送出').waitFor();
   assert.ok('test' in (await sw.evaluate(() => chrome.notifications.getAll())));

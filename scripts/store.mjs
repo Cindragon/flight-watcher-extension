@@ -21,7 +21,7 @@ const entry = (price, low, high, summary, deal) => {
     lastAttemptAt: at, attemptDay: day(0), attempts: 1, doneDay: day(0),
   };
 };
-const watches = [trip('NRT,HND'), trip('KIX', 75), trip('CTS', 90, 6)];
+const watches = [trip('NRT,HND'), trip('KIX', 75), { ...trip('CTS', 90, 6), favourite: true }];
 const state = {
   [watches[0].id]: entry(7480, 8100, 11200, '長榮航空，直飛', true),
   [watches[1].id]: entry(8620, 7900, 9900, '樂桃航空，直飛', false),
@@ -53,7 +53,7 @@ try {
   const scrollTo = (selector) => (page) => page.locator(selector).first().evaluate((e) => e.scrollIntoView());
   const pictures = [
     ['1-prices', '便宜的時候，\n通知你', '每天自動查價。\n比近期大部分日子便宜，就跳出桌面通知。', await shoot('popup.html', 360, 200), 400],
-    ['2-trips', '想去哪裡，\n填好就開始', '最多 5 條航線，來回或單程都可以。', await shoot('options.html', 720, 700, scrollTo('section:nth-of-type(2)')), 690],
+    ['2-trips', '想去哪裡，\n填好就開始', '每天自動查最多 5 條航線，\n其他想去的地方先放進最愛。', await shoot('options.html', 720, 700, scrollTo('section:nth-of-type(2)')), 690],
     ['3-privacy', '你同意後，\n才會傳送', 'API key 和航線只用來向 SerpApi 查票價。\n沒有廣告，也沒有追蹤。', await shoot('options.html', 720, 700), 690],
   ];
   const page = await plain.newPage({ viewport: { width: 1280, height: 800 } });

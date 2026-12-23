@@ -46,7 +46,10 @@ button:disabled { opacity: .55; cursor: default; }
 #setup { padding: 16px 0 4px; }
 #setup button { margin-top: 12px; }
 #check { width: 100%; margin: 12px 0 8px; }
-#trips { display: grid; gap: 8px; }
+#favourites { margin-top: 16px; }
+#favourites h2 { font-size: 14px; margin-bottom: 8px; }
+#favourites h2 .muted { font-weight: 400; margin-left: 4px; }
+.trips { display: grid; gap: 8px; }
 .trip { display: grid; grid-template-columns: 1fr auto; gap: 4px 12px; padding: 12px; background: var(--surface); border: 1px solid var(--line); border-radius: 8px; }
 .trip.deal { background: var(--deal-bg); border-color: var(--deal); }
 .trip h2 { font-size: 16px; line-height: 1.35; overflow-wrap: anywhere; }
@@ -54,7 +57,14 @@ button:disabled { opacity: .55; cursor: default; }
 .price { font-size: 18px; line-height: 1.25; font-weight: 700; }
 .deal .price, .deal .status { color: var(--deal); }
 .status { font-weight: 600; }
-.trip .status, .trip .meta, .trip a { grid-column: 1 / -1; }
+.trip .status, .trip .meta, .trip details { grid-column: 1 / -1; }
+.trip a { grid-column: 1; align-self: center; }
+.check-one { grid-column: 2; justify-self: end; padding: 4px 12px; }
+.trip summary { cursor: pointer; font-size: 13px; color: var(--accent); }
+.trip ol { list-style: none; margin: 4px 0; padding: 0; max-height: 168px; overflow-y: auto; border-top: 1px solid var(--line); }
+.trip li { display: grid; grid-template-columns: 44px 1fr auto; gap: 8px; padding: 4px 4px 4px 0; border-bottom: 1px solid var(--line); font-size: 12.5px; font-variant-numeric: tabular-nums; }
+.trip li .muted { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.trip li.lowest { font-weight: 600; }
 .trip .meta:empty { display: none; }
 .trip a { justify-self: start; font-size: 13px; }
 .popup .status.error { color: var(--error); font-weight: 400; overflow-wrap: anywhere; }
@@ -71,6 +81,7 @@ input[type=checkbox], input[type=radio] { accent-color: var(--accent); margin: 0
 /* Room for the notice, so it reads as part of the form and not as fine print. */
 .consent { margin-top: 12px; padding: 12px 16px; background: var(--surface); border: 1px solid var(--line); border-radius: 8px; }
 .consent .note:empty { min-height: 0; }
+.daily { margin-top: 8px; }
 .hour { display: block; margin: 12px 0 4px; }
 .hour select { margin-left: 8px; }
 fieldset { margin: 16px 0; padding: 8px 16px 12px; border: 1px solid var(--line); border-radius: 8px; background: var(--surface); min-width: 0; }
