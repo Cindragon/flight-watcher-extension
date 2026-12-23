@@ -38,7 +38,7 @@ export function isDue(state: WatchState | undefined, now: number, checkHour: num
  */
 export async function runChecks(deps: Deps, mode: Mode = 'due'): Promise<void> {
   const settings = await deps.readSettings();
-  if (!settings.apiKey) return;
+  if (!settings.serpApiKey) return;
   const saved = await deps.readState();
   const state: State = {};
   for (const { id } of settings.watches) if (saved[id]) state[id] = saved[id];
@@ -65,7 +65,7 @@ export async function runChecks(deps: Deps, mode: Mode = 'due'): Promise<void> {
     await deps.writeState(state);
 
     try {
-      const quote = await deps.search(watch, settings.apiKey);
+      const quote = await deps.search(watch, settings.serpApiKey);
       entry.error = undefined;
       entry.doneDay = today;
       entry.noFlights = quote === null;

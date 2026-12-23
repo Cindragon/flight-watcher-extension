@@ -2,7 +2,7 @@ import { TransientError } from './retry';
 import { CURRENCY } from './settings';
 import type { PriceLevel, Quote, Watch } from './types';
 
-/** Google Flights results through SearchApi.io (https://www.searchapi.io/docs/google-flights-api). */
+/** Google Flights results through SerpApi (https://serpapi.com/google-flights-api). */
 
 // Replaced at build time; the e2e build points it at a local fake server.
 declare const __API_BASE__: string;
@@ -46,21 +46,25 @@ export function parseFlights(body: Json): Quote | null {
   };
 }
 
-async function get(path: string, apiKey: string, fetchImpl: typeof fetch): Promise<Json> {
+/**
+ * SerpApi only accepts the key as a query parameter, so the URL is a secret:
+ * it must never reach an error message, the log, or storage.
+ */
+async function get(path: string, params: URLSearchParams, apiKey: string, fetchImpl: typeof fetch): Promise<Json> {
   let res: Response;
   let text: string;
   try {
-    // The key goes in a header, so it never appears in a URL.
-    res = await fetchImpl(`${__API_BASE__}${path}`, {
-      headers: { Authorization: `Bearer ${apiKey}` },
+    params.set('api_key', apiKey);
+    res = await fetchImpl(`${__API_BASE__}${path}?${params}`, {
       signal: AbortSignal.timeout(TIMEOUT_MS),
       cache: 'no-store',
       credentials: 'omit',
+      referrerPolicy: 'no-referrer',
     });
     text = await res.text();
   } catch (err) {
     throw new TransientError(
-      err instanceof Error && err.name === 'TimeoutError' ? 'SearchApi 太久沒有回應' : '連不上 SearchApi，請檢查網路',
+      err instanceof Error && err.name === 'TimeoutError' ? 'SerpApi 太久沒有回應' : '連不上 SerpApi，請檢查網路',
     );
   }
 
@@ -71,19 +75,18 @@ async function get(path: string, apiKey: string, fetchImpl: typeof fetch): Promi
     body = undefined;
   }
   const error = isObject(body) ? body.error : undefined;
+  // "No results" arrives as an error message on a successful response.
+  if (res.ok && isObject(body) && /hasn't returned any results/i.test(String(error))) return {};
   if (res.ok && !error) {
-    if (!isObject(body)) throw new TransientError('SearchApi 的回應格式不正確');
+    if (!isObject(body)) throw new TransientError('SerpApi 的回應格式不正確');
     return body;
   }
   if (res.status === 401 || res.status === 403) throw new Error('API key 無效，請到設定頁檢查');
   // Not retried: it can mean that the quota is used up.
   if (res.status === 429) throw new Error('查詢太頻繁，或是額度已用完');
-  if (res.status === 408 || res.status >= 500) throw new TransientError(`SearchApi 暫時故障（${res.status}）`);
-  // Now and then it rejects airport codes that work on the next try.
-  if (res.status === 400 && /doesn't recognize/i.test(String(error))) {
-    throw new TransientError('SearchApi 認不得這組機場代碼。如果每天都這樣，請檢查代碼');
-  }
-  throw new Error(`SearchApi 錯誤（${res.status}）：${String(error ?? '沒有說明').slice(0, 200)}`);
+  if (res.status === 408 || res.status >= 500) throw new TransientError(`SerpApi 暫時故障（${res.status}）`);
+  if (/try again later/i.test(String(error))) throw new TransientError('SerpApi 這次沒有拿到結果');
+  throw new Error(`SerpApi 錯誤（${res.status}）：${String(error ?? '沒有說明').slice(0, 200)}`);
 }
 
 export async function searchFlights(watch: Watch, apiKey: string, fetchImpl: typeof fetch = fetch): Promise<Quote | null> {
@@ -92,18 +95,18 @@ export async function searchFlights(watch: Watch, apiKey: string, fetchImpl: typ
     departure_id: watch.from,
     arrival_id: watch.to,
     outbound_date: watch.outbound,
-    flight_type: watch.return ? 'round_trip' : 'one_way',
+    type: watch.return ? '1' : '2', // 1 = round trip, 2 = one way
     currency: CURRENCY,
     hl: 'zh-TW',
     gl: 'tw',
   });
   if (watch.return) params.set('return_date', watch.return);
-  return parseFlights(await get(`/search?${params}`, apiKey, fetchImpl));
+  return parseFlights(await get('/search.json', params, apiKey, fetchImpl));
 }
 
 /** Checks the key without running a flight search. `remaining` is undefined if not reported. */
 export async function checkKey(apiKey: string, fetchImpl: typeof fetch = fetch): Promise<{ remaining?: number }> {
-  const { account } = await get('/me', apiKey, fetchImpl);
-  if (!isObject(account)) throw new Error('SearchApi 沒有回傳帳戶資料');
-  return { remaining: isCount(account.remaining_searches) ? account.remaining_searches : undefined };
+  const account = await get('/account.json', new URLSearchParams(), apiKey, fetchImpl);
+  const left = account.total_searches_left ?? account.plan_searches_left;
+  return { remaining: isCount(left) ? left : undefined };
 }

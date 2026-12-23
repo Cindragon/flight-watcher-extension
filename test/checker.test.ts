@@ -12,7 +12,7 @@ let now: number;
 let deps: Deps & { search: ReturnType<typeof vi.fn>; notify: ReturnType<typeof vi.fn> };
 
 beforeEach(() => {
-  settings = { apiKey: 'k', checkHour: 8, notify: 'deals', watches: [osaka] };
+  settings = { serpApiKey: 'k', checkHour: 8, notify: 'deals', watches: [osaka] };
   state = {};
   now = at('2027-01-10T09:00:00');
   deps = {
@@ -44,7 +44,7 @@ describe('isDue', () => {
 });
 
 it('does nothing without a key', async () => {
-  settings.apiKey = '';
+  settings.serpApiKey = '';
   await runChecks(deps, 'all');
   expect(deps.search).not.toHaveBeenCalled();
 });

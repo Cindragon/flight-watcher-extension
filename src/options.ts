@@ -1,5 +1,5 @@
 import { byId, el } from './dom';
-import { checkKey } from './searchapi';
+import { checkKey } from './serpapi';
 import { localDay, MAX_WATCHES, parseWatch, type WatchInput } from './settings';
 import { loadSettings, saveSettings, type Message } from './storage';
 import type { Settings, Watch } from './types';
@@ -92,14 +92,14 @@ function readForm(): Settings | null {
     say(row.error, problem, 'error');
     if (problem) valid = false;
   }
-  const apiKey = keyInput.value.trim();
-  if (!apiKey) {
+  const serpApiKey = keyInput.value.trim();
+  if (!serpApiKey) {
     say(byId('key-note'), '請填入 API key', 'error');
     valid = false;
   }
   if (!valid) return null;
   const notify = new FormData(form).get('notify') === 'every' ? 'every' : 'deals';
-  return { apiKey, checkHour: Number(hourInput.value), notify, watches };
+  return { serpApiKey, checkHour: Number(hourInput.value), notify, watches };
 }
 
 const send = (message: Message): Promise<{ ok: boolean; error?: string }> => chrome.runtime.sendMessage(message);
@@ -157,7 +157,7 @@ async function start(): Promise<void> {
   byId('airports').append(...AIRPORTS.map(([value, label]) => el('option', { value, label: `${label} ${value}` })));
   hourInput.append(...Array.from({ length: 24 }, (_, h) => el('option', { value: String(h), textContent: `${String(h).padStart(2, '0')}:00` })));
   const settings = await loadSettings();
-  keyInput.value = settings.apiKey;
+  keyInput.value = settings.serpApiKey;
   hourInput.value = String(settings.checkHour);
   form.querySelector<HTMLInputElement>(`input[name=notify][value=${settings.notify}]`)!.checked = true;
   settings.watches.forEach(addRow);

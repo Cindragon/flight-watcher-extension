@@ -5,7 +5,7 @@ import { cp, readFile, rm, writeFile } from 'node:fs/promises';
 
 const e2e = process.argv.includes('--e2e');
 const outdir = e2e ? 'dist-e2e' : 'dist';
-const api = e2e ? 'http://127.0.0.1:43117/api/v1' : 'https://www.searchapi.io/api/v1';
+const api = e2e ? 'http://127.0.0.1:43117' : 'https://serpapi.com';
 
 await rm(outdir, { recursive: true, force: true });
 await cp('static', outdir, { recursive: true });
