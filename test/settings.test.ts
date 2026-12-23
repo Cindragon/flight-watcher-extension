@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { dates, money, route } from '../src/format';
-import { isDate, parseWatch, readSettings } from '../src/settings';
+import { isDate, MAX_DAILY, parseWatch, readSettings } from '../src/settings';
 
 const input = { from: 'tpe', to: ' nrt、hnd ', outbound: '2027-03-19', return: '2027-03-24' };
 const parse = (change: Partial<typeof input>) => parseWatch({ ...input, ...change }, '2026-12-23');
@@ -43,6 +43,21 @@ describe('readSettings', () => {
     const s = readSettings({ serpApiKey: 'k', consent: true, checkHour: 0, notify: 'every', watches: [null, good, { ...good, to: 'x' }] });
     expect(s).toEqual({ serpApiKey: 'k', consent: true, checkHour: 0, notify: 'every', watches: [good] });
   });
+});
+
+it('keeps the same id for a favourite, so its history stays', () => {
+  const daily = parseWatch(input, '2026-12-23') as { watch: { id: string } };
+  const favourite = parseWatch({ ...input, favourite: true }, '2026-12-23') as { watch: { id: string; favourite?: boolean } };
+  expect(favourite.watch).toMatchObject({ id: daily.watch.id, favourite: true });
+  expect(daily.watch).not.toHaveProperty('favourite');
+});
+
+it('turns trips over the daily limit into favourites', () => {
+  const trips = Array.from({ length: 30 }, (_, i) => ({ id: `t${i}`, from: 'TPE', to: 'KIX', outbound: '2027-03-19', ...(i === 0 ? { favourite: true } : {}) }));
+  const { watches } = readSettings({ watches: trips });
+  expect(watches).toHaveLength(20);
+  expect(watches.filter((w) => !w.favourite).map((w) => w.id)).toEqual(['t1', 't2', 't3', 't4', 't5']);
+  expect(MAX_DAILY).toBe(5);
 });
 
 it('ignores a key saved for another service', () => {

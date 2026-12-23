@@ -8,8 +8,11 @@ const MAX_ATTEMPTS_PER_DAY = 3;
 /** Chrome stops a worker whose event runs over 5 minutes; the rest waits for the next tick. */
 const MAX_RUN_MS = 3 * 60 * 1000;
 
-/** "due": the daily check. "failed": also retry failed trips now. "all": everything, by hand. */
-export type Mode = 'due' | 'failed' | 'all';
+/**
+ * "due": the daily check. "failed": also retry failed trips now. "all": every
+ * daily trip, by hand. { only }: one trip by hand, the way to check a favourite.
+ */
+export type Mode = 'due' | 'failed' | 'all' | { only: string };
 
 export interface Deps {
   readSettings(): Promise<Settings>;
@@ -43,6 +46,7 @@ export async function runChecks(deps: Deps, mode: Mode = 'due'): Promise<void> {
   const state: State = {};
   for (const { id } of settings.watches) if (saved[id]) state[id] = saved[id];
 
+  const manual = mode === 'all' || typeof mode === 'object';
   const started = deps.now();
   for (const watch of settings.watches) {
     const now = deps.now();
@@ -50,7 +54,10 @@ export async function runChecks(deps: Deps, mode: Mode = 'due'): Promise<void> {
     const before = state[watch.id];
     if (now - started > MAX_RUN_MS) break;
     if (watch.outbound <= today) continue;
-    const wanted = mode === 'all' || (mode === 'failed' && before?.error) || isDue(before, now, settings.checkHour);
+    const wanted =
+      typeof mode === 'object'
+        ? watch.id === mode.only
+        : !watch.favourite && (mode === 'all' || (mode === 'failed' && before?.error) || isDue(before, now, settings.checkHour));
     if (!wanted) continue;
 
     // Save the attempt first: if the worker dies mid-search, it still counts.
@@ -69,7 +76,7 @@ export async function runChecks(deps: Deps, mode: Mode = 'due'): Promise<void> {
       entry.error = undefined;
       entry.doneDay = today;
       entry.noFlights = quote === null;
-      if (quote) await record(deps, settings, watch, entry, quote, now, mode === 'all');
+      if (quote) await record(deps, settings, watch, entry, quote, now, manual);
     } catch (err) {
       entry.error = err instanceof Error ? err.message : String(err);
       console.warn(`${watch.id}: ${entry.error}`);
@@ -86,7 +93,7 @@ async function record(deps: Deps, settings: Settings, watch: Watch, entry: Watch
   const verdict = judge(quote, earlier.map((p) => p.price), entry.lastAlert, now);
 
   // One point per day, so that manual checks don't skew the statistics.
-  entry.points = [...earlier, { day: today, price: quote.price }];
+  entry.points = [...earlier, { day: today, price: quote.price, summary: quote.summary }];
   entry.latest = { ...quote, at: now, deal: verdict.deal, reason: verdict.reason };
 
   if (!verdict.alert && (settings.notify === 'deals' || manual)) return;

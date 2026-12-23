@@ -1,6 +1,9 @@
 import type { Settings, Watch } from './types';
 
-export const MAX_WATCHES = 5;
+/** Trips looked up every day; each one uses about 30 searches a month. */
+export const MAX_DAILY = 5;
+/** All saved trips, favourites included. */
+export const MAX_WATCHES = 20;
 export const CURRENCY = 'TWD';
 export const DEFAULTS: Settings = { serpApiKey: '', consent: false, checkHour: 8, notify: 'deals', watches: [] };
 
@@ -28,6 +31,7 @@ export interface WatchInput {
   to: string;
   outbound: string;
   return: string;
+  favourite?: boolean;
 }
 
 /** Checks one trip from the form. Error messages are shown to the user. */
@@ -43,7 +47,15 @@ export function parseWatch(input: WatchInput, today: string): { watch: Watch } |
   if (input.return && input.return < input.outbound) return { error: '回程日期不能早於去程' };
   const back = input.return || undefined;
   return {
-    watch: { id: [from, to, input.outbound, back ?? 'oneway'].join('_'), from, to, outbound: input.outbound, return: back },
+    watch: {
+      // Not part of the id: moving a trip to the favourites keeps its history.
+      ...(input.favourite ? { favourite: true as const } : {}),
+      id: [from, to, input.outbound, back ?? 'oneway'].join('_'),
+      from,
+      to,
+      outbound: input.outbound,
+      return: back,
+    },
   };
 }
 
@@ -54,8 +66,15 @@ function isWatch(raw: unknown): raw is Watch {
     AIRPORTS.test(String(w.from)) &&
     AIRPORTS.test(String(w.to)) &&
     isDate(String(w.outbound)) &&
-    (w.return === undefined || isDate(String(w.return)))
+    (w.return === undefined || isDate(String(w.return))) &&
+    (w.favourite === undefined || w.favourite === true)
   );
+}
+
+/** Trips over the daily limit become favourites, so none is lost and the quota is safe. */
+function limitDaily(watches: Watch[]): Watch[] {
+  let daily = 0;
+  return watches.map((w) => (w.favourite || ++daily <= MAX_DAILY ? w : { ...w, favourite: true }));
 }
 
 /** Reads saved settings; anything missing or damaged falls back to a default. */
@@ -67,6 +86,6 @@ export function readSettings(raw: unknown): Settings {
     consent: s.consent === true,
     checkHour: Number.isInteger(hour) && hour! >= 0 && hour! <= 23 ? hour! : DEFAULTS.checkHour,
     notify: s.notify === 'every' ? 'every' : 'deals',
-    watches: Array.isArray(s.watches) ? s.watches.filter(isWatch).slice(0, MAX_WATCHES) : [],
+    watches: Array.isArray(s.watches) ? limitDaily(s.watches.filter(isWatch).slice(0, MAX_WATCHES)) : [],
   };
 }

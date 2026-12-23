@@ -10,6 +10,8 @@ export interface Watch {
   outbound: string;
   /** YYYY-MM-DD; left out for a one-way trip. */
   return?: string;
+  /** A favourite: kept in the list, but only looked up by hand. */
+  favourite?: true;
 }
 
 export interface Settings {
@@ -32,7 +34,7 @@ export interface Quote {
 
 export interface WatchState {
   /** One price per local day, oldest first. */
-  points: { day: string; price: number }[];
+  points: { day: string; price: number; summary?: string }[];
   latest?: Quote & { at: number; deal: boolean; reason: string };
   /** The last check worked but found no flights. */
   noFlights?: boolean;
