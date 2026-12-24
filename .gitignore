@@ -5,3 +5,6 @@ dist-e2e/
 .claude/
 e2e/screenshots/
 store/*.zip
+
+# AI handoff notes (local only)
+HANDOFF.md
