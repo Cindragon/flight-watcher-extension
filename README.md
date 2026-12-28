@@ -5,14 +5,20 @@
 
 ## 安裝
 
+1. 用電腦版 Chrome 開啟 [Chrome 線上應用程式商店](https://chromewebstore.google.com/detail/bneinkjhfeeedjhipjkdcefpfjkdadno)，按「加到 Chrome」。
+2. 設定頁會自動打開：填 [SerpApi](https://serpapi.com/) 的 key、航線和日期，勾選同意後按「儲存設定」。
+
+### 從原始碼安裝
+
+想修改程式或試用還沒上架的版本時才需要。
+
 ```bash
 npm install
 npm run build
 ```
 
 1. Chrome 開啟 `chrome://extensions`，打開右上角的「開發人員模式」。
-2. 按「載入未封裝項目」，選這個專案的 `dist` 資料夾。
-3. 設定頁會自動打開：填 [SerpApi](https://serpapi.com/) 的 key、航線和日期，勾選同意後按「儲存設定」。
+2. 按「載入未封裝項目」，選這個專案的 `dist` 資料夾，再照上面的步驟 2 設定。
 
 更新程式後，重新執行 `npm run build`，再到 `chrome://extensions` 按重新整理，並重新打開設定頁。沒有重新整理的話，可能會連不上 SerpApi。`dist` 資料夾移動或刪除後，擴充套件就不能用了。
 
